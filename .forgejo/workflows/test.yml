@@ -1,0 +1,19 @@
+# Unit tests on the runner halide
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 >/dev/null
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
