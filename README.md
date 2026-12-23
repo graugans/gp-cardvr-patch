@@ -31,7 +31,8 @@ original, the program code stays untouched.
 
 The firmware itself is not part of this repo. For the Bauhn camera it is
 `FW-Update_CWS100_8MP-48MP.zip` from the manufacturer (gt-support.de). It
-adds a resolution setting (8, 12, 20, 48 MP).
+adds a resolution setting (8, 12, 20, 48 MP), all of them upscaled
+(see below).
 
 ## Usage
 
@@ -57,6 +58,10 @@ the original file the same way.
 - 20 PCM sounds (16/24 kHz, mono): power on/off, shutter, button click,
   beeps, one announcement per filter, plus leftovers like autofocus and
   video that this camera never plays. There is no volume setting.
+- The sensor is a Sony IMX371 (16 MP, MIPI 2-lane). The firmware has a
+  single register table for it: full readout with 2×2 binning, output
+  2328×1748 (about 4 MP). Every resolution setting is scaled from that
+  image, so 8 to 48 MP add file size, not detail.
 - Eight filters: Standard, Black and White, Retro, Dog Eye, Sunset, Beauty,
   Gothic Style, Soft.
 - On USB the camera always becomes a drive (laptop symbol). Graphics for a
