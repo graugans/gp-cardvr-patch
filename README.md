@@ -78,7 +78,8 @@ the original file the same way.
   the firmware, but no code uses the menu.
 - The clock is set with `timeset.txt` in the root of the card
   (`YYYY/MM/DD HH:MM:SS `), only while the camera is connected via USB.
-  There is no date stamp.
+  There is no date stamp. The time lives in the RTC, not in the flash, so a
+  firmware update keeps it. See [docs/clock.md](docs/clock.md).
 - The program part after the `GPZP` marker is raw deflate and decompresses
   with zlib. It reads an undocumented `Setting.txt`: 21 values of the form
   `<NN`, the last one must be `54`, the other 20 go into the settings that
@@ -91,7 +92,8 @@ the original file the same way.
 on any 32-bit ARM image without symbols; addresses in the examples are for
 the CWS 100 firmware above. How they were used is described in
 [docs/analysis.md](docs/analysis.md); the findings are in
-[docs/hardware.md](docs/hardware.md).
+[docs/hardware.md](docs/hardware.md), setting the clock in
+[docs/clock.md](docs/clock.md).
 
 | Script | What it does | Needs |
 |---|---|---|
