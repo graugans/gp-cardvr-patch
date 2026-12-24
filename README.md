@@ -4,6 +4,11 @@ Swap the sounds and the start screen in `gp_cardvr_upgrade.bin`, the
 firmware update file of many cheap cameras and dashcams with a Generalplus
 chip.
 
+<p>
+  <img src="docs/img/cws100-front.jpg" alt="Bauhn CWS 100 retro camera, front" width="49%">
+  <img src="docs/img/cws100-start-screen.jpg" alt="Back of the camera with the patched start screen CHEGE" width="49%">
+</p>
+
 This GitHub repository is a mirror. Issues and pull requests are welcome
 here; accepted changes are applied upstream and come back through the
 mirror, so a PR will be closed rather than merged.
