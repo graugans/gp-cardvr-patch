@@ -118,9 +118,38 @@ The SDK names the block "Ext RTC". Per the vendor, it has its own supply.
 | Battery removed or empty | depends on the hardware | if the RTC loses its supply, the camera starts again at **2026-01-01 00:00** and counts on from there |
 
 Whether the RTC is backed by a capacitor or a cell of its own, and for how
-long, is not visible in the firmware. To test it: set the clock, remove the
-battery for a known time (one minute, one hour), insert it, take a photo
-and compare the EXIF time.
+long, is not visible in the firmware.
+
+### Testing it (Linux)
+
+Run the commands in the root of the card while the camera is connected over
+USB. `exiftool` is in the package `libimage-exiftool-perl` (Debian, Ubuntu)
+or `perl-Image-ExifTool` (Fedora).
+
+1. Set the clock, then eject the drive and unplug the camera:
+
+   ```sh
+   date '+%Y/%m/%d %H:%M:%S ' | tr -d '\n' > timeset.txt; sync
+   ```
+
+2. Take a photo and check that the clock is right (step 4 below).
+3. Remove the battery for a known time, for example one minute, insert it
+   again and switch the camera on.
+4. Take a photo, connect the camera over USB and compare its clock with the
+   computer:
+
+   ```sh
+   f=$(ls DCIM/PICT*.jpg | tail -n 1)          # newest photo
+   exiftool -s3 -DateTimeOriginal "$f"         # camera time
+   date '+%Y:%m:%d %H:%M:%S'                   # computer time
+   echo "behind by $(( $(date +%s) - $(exiftool -s3 -d %s -DateTimeOriginal "$f") )) s"
+   ```
+
+   The difference includes the time between the photo and the command, so
+   take the photo just before connecting.
+
+Repeat with a longer time (one hour, one day). If the photo is dated
+2026-01-01, the RTC lost power within that time.
 
 A photo dated 2026-01-01 means the clock lost power and has to be set
 again.
