@@ -8,9 +8,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
 import armutil
 import getters
+import regacc
 import strings
 import xref
 from calls import callers
+
+try:
+    import capstone  # noqa: F401
+    HAVE_CAPSTONE = True
+except ImportError:
+    HAVE_CAPSTONE = False
 
 
 def w(*vals):
@@ -73,6 +80,20 @@ class ToolsTest(unittest.TestCase):
 
     def test_strings(self):
         self.assertIn((0x20, "hello world"), list(strings.find(self.IMG)))
+
+
+@unittest.skipUnless(HAVE_CAPSTONE, "needs capstone")
+class RegAccTest(unittest.TestCase):
+    def test_store_through_literal_base(self):
+        # ldr r3, =0xd0800000; add r2, r3, #0x300; str r0, [r3, #0x310];
+        # str r1, [r2, #4]; bx lr; literal
+        img = w(0xE59F300C, 0xE2832C03, 0xE5830310, 0xE5821004, 0xE12FFF1E, 0xD0800000)
+        found = [(off, a) for off, _, a, _ in regacc.accesses(img, 0xD0800000, 0xD0900000)]
+        self.assertEqual(found, [(8, 0xD0800310), (12, 0xD0800304)])
+
+    def test_base_dropped_after_push(self):
+        img = w(0xE59F3004, 0xE92D4010, 0xE5830310, 0xD0800000)
+        self.assertEqual(list(regacc.accesses(img, 0xD0800000, 0xD0900000)), [])
 
 
 if __name__ == "__main__":

@@ -21,6 +21,33 @@ card, the truth about megapixels, firmware updates. Download it from the
 [releases](https://github.com/graugans/gp-cardvr-patch/releases); the
 sources are in [manual/](manual/).
 
+## Is my camera supported?
+
+Tested is only the Bauhn Vintage Digital Camera CWS 100 (Aldi, see the
+table below). Many cheap retro cameras and dashcams use the same
+Generalplus platform, but under other names and with other firmware.
+Nothing here is known to work on them.
+
+You can check a lot without flashing anything:
+
+1. Connect the camera via USB and switch it on. On Linux, `lsusb` showing a
+   Generalplus device, or a drive named "GENPLUS USB-MSDC DISK", is a good
+   sign.
+2. Look at the card: does the camera create `SD_CHECK.bin` and
+   `update_time.bat` in the root?
+3. Try setting the clock with `timeset.txt` as described in the user guide
+   and check the EXIF time of a new photo.
+4. Run `exiftool PICT0001.jpg` and note Make, Model and Software.
+
+If those match, the user guide will mostly apply. The patch tool also needs
+the maker's firmware update file (`gp_cardvr_upgrade.bin`) for your model;
+it refuses unknown files unless you pass `--force`, and you should not.
+
+Please [open an issue](https://github.com/graugans/gp-cardvr-patch/issues/new?template=camera-support.md)
+with the results, the model name and, if there is one, a link to the
+firmware update and its SHA-256. Do not attach firmware files you are not
+allowed to share.
+
 ## What it does
 
 The update file contains the program code and, separately, a resource
@@ -79,6 +106,9 @@ the original file the same way.
   single register table for it: full readout with 2×2 binning, output
   2328×1748 (about 4 MP). Every resolution setting is scaled from that
   image, so 8 to 48 MP add file size, not detail.
+- No RAW images: the image processor can write RAW10 frames to memory and
+  the driver code is still in the firmware, but a constant flag keeps that
+  path off. See [docs/raw.md](docs/raw.md).
 - Eight filters: Standard, Black and White, Retro, Dog Eye, Sunset, Beauty,
   Gothic Style, Soft.
 - On USB the camera always becomes a drive (laptop symbol). Graphics for a
@@ -101,7 +131,8 @@ on any 32-bit ARM image without symbols; addresses in the examples are for
 the CWS 100 firmware above. How they were used is described in
 [docs/analysis.md](docs/analysis.md); the findings are in
 [docs/hardware.md](docs/hardware.md), setting the clock in
-[docs/clock.md](docs/clock.md).
+[docs/clock.md](docs/clock.md), what the firmware offers for RAW images in
+[docs/raw.md](docs/raw.md).
 
 | Script | What it does | Needs |
 |---|---|---|
@@ -112,6 +143,7 @@ the CWS 100 firmware above. How they were used is described in
 | `literals.py app.bin --min 0xc0000000 --strings` | constants by 64 KB block: finds peripheral blocks | – |
 | `getters.py app.bin 0x20e508` | settings getters (`ldr r3,[pc,#4]; ldrb r0,[r3,#n]; bx lr`) and their callers | – |
 | `armdis.py app.bin 3c 140` | A32 disassembly word by word, literals and strings resolved | capstone |
+| `regacc.py app.bin 0xd0800000 0xd0900000` | loads and stores to a register range, per instruction (`--summary`: per register) | capstone |
 | `cws100_filters.py app.bin` | brightness/contrast/saturation parameters of every effect function (CWS 100 only) | capstone |
 
 Run the capstone ones with `uv run --with capstone tools/armdis.py …`.
