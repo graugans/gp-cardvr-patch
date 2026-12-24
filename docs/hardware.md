@@ -197,12 +197,81 @@ the program then has to be repacked, see "Recovery".
 | Display | TFT 160×80 (0.96"), controller **JD9850**, over SPI | proven (`tft_JD9850_init`, `TFT_SPI_send_buffer`) |
 | Audio | 16-bit DAC, amplifier and speaker switched by GPIO | proven ("open Speaker") |
 | Sounds | 20 WAV files, 16/24 kHz mono, fixed volume (level 8 of 0–16) | proven |
-| Buttons | shutter, ON/OFF, FILTER | proven (key handlers) |
-| Flash | LED next to the viewfinder, slide switch OFF / ON / AUTO on the back | seen on the camera; firmware has flash handling ("disable flash" for burst, selfie, macro from the template) |
+| Buttons | shutter, ON/OFF, FILTER; pins in [Buttons, LED and switches](#buttons-led-and-switches) | proven (key handlers) |
+| Flash | LED next to the viewfinder, slide switch OFF / ON / AUTO on the back | seen on the camera; switch and flash output proven, see below |
 | Clock | RTC with its own supply, "Ext RTC" in the SDK; set with `timeset.txt`, see [clock.md](clock.md) | proven, supply per vendor |
 | Battery | BL-5B (Nokia format), 800 mAh, 2.96 Wh; voltage measured by the ADC | manual, ADC proven ("battery_value") |
 | USB | USB 2.0 device, mass storage only ("GENPLUS USB-MSDC DISK") | proven |
 | Card | microSD over SD 2.0 | proven |
+
+## Buttons, LED and switches
+
+The GPIO driver numbers pins as `port × 16 + bit` (port A = 0). Each port
+has a register block at `0xC000_0000 + port × 0x20`: `+0x00` input,
+`+0x04` output, `+0x08`/`+0x0C` direction and attributes (read `0x47EE4`,
+write `0x47F20`). The pin names below (IOC12 = port C, bit 12) follow that
+numbering; where the pins come out of the QFN64 package is not known.
+
+### Buttons
+
+A table of six keys (`0x1FD6E4`, set up in `0x21A80`) holds pin and handler
+for each. A task polls them (`0x21EA8`) and counts how long a key is held.
+
+| Key | Input | Active | Action | Confidence |
+|---|---|---|---|---|
+| ON/OFF | `0xD000_0068` bit 3, not a GPIO | – | must be held for a moment at power-on, else the camera switches off again ("pwr key short press"); held while running: power off | proven |
+| Shutter | IOC13 (`0x2D`) | low | fires while still held, after 8 polls | proven |
+| FILTER | IOC3 (`0x23`) | **high**, the only one | short press: next effect (message `0x7042`, 8 effects, then back to Standard); long press: back to Standard (`0x7043`) | proven |
+| (AF) | IOF9 (`0x59`) | low | template key, no button on the camera | derived |
+| (zoom in / out) | IOE6, IOE7 (`0x46`, `0x47`) | low | template keys, no buttons on the camera | derived |
+
+Other keys: short press when released after more than 2 polls, long press
+after 32 polls. Any key first only switches the backlight back on if it was
+off (message `0x7032`).
+
+Neither the program nor the bootloader reads FILTER (or any other key but
+ON/OFF) at power-on. A key combination at start-up therefore has no meaning
+in the firmware. Whether the boot ROM samples a pin for a special boot mode
+is not known; it is not part of the update file.
+
+### Flash
+
+| | | |
+|---|---|---|
+| Switch | three inputs, active low: IOF8 (`0x58`) = AUTO, IOF7 (`0x57`) = ON, IOF6 (`0x56`) = OFF; polled while running and read once at power-on | proven ("FLASH_LED_auto/on/OFF") |
+| Setting | settings struct `+0x1B`: 0 = OFF, 1 = ON, 2 = AUTO | proven |
+| Output | not a GPIO: bit 14 of `0xD000_00AC` (`0x4C86C`) | proven |
+| ON | flash on for every photo | proven |
+| AUTO | flash only if a value from the exposure control (`0x5051C`) is above `0x10D` | comparison proven; which quantity it is (gain, exposure time) is open |
+
+### Status LED
+
+One LED on **IOC12** (`0x2C`), **lit when the pin is low**. One function
+(`0x21E00`) sets it to one of four states; a timer toggles it for the two
+blink states. While the camera powers off, every request is forced to "off".
+
+| When | LED |
+|---|---|
+| normal start (ON/OFF held long enough, battery OK) | on, and stays on |
+| taking a photo | on; off only if the capture fails |
+| firmware update running | blinks fast (every timer tick) |
+| update finished: "Upgrade OK" / "Upgrade Fail" | off / on |
+| video recording (template, unreachable) | blinks slowly (every 4th tick) |
+| power off (key, low battery, auto power off) | off |
+
+Proven from the code; whether an LED is fitted on IOC12, and its colour,
+is **open**. On the tested camera a blue LED lights when FILTER is held
+while switching on, which the firmware does not explain (see above): it is
+either wired outside the firmware (key line, charger) or a boot mode of the
+chip.
+
+### Other pins
+
+| Pin | Use | Confidence |
+|---|---|---|
+| IOB7 (`0x17`) | `dc_in`: USB power present, read together with the battery voltage | proven ("battery_value = %d,dc_in = %d") |
+| IOF15 (`0x5F`) | USB connection state; set high at power-on | derived |
+| IOC15 (`0x2F`) | set high after the start logo, probably display backlight | derived |
 
 ## Serial console (UART)
 
@@ -250,7 +319,7 @@ unreachable on this camera:
 - Wi-Fi stack for an iComm chip (SSV6xxx) with DHCP server and SmartConfig
 - video recording (H.264, MJPEG, AVI/MP4), rear camera, digital zoom
 - webcam (USB Video Class), USB menu (charge / mass storage / PC camera)
-- autofocus sounds, flash LED, motion detection, video timestamp
+- autofocus sounds, motion detection, video timestamp
 - a settings menu with 18 items, replaced by the file `Setting.txt`
 
 A typical cheap platform: one SoC for many products, one firmware template
