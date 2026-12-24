@@ -28,6 +28,11 @@ table below). Many cheap retro cameras and dashcams use the same
 Generalplus platform, but under other names and with other firmware.
 Nothing here is known to work on them.
 
+Some of them, like the Kodak Charmera and probably the Bauhn Mini Digital
+Camera ASMGA-1226-C from Aldi Australia, use a different chip (GPCV1235F)
+with a different update format. How to tell the platforms apart, and where
+to go instead, is in [docs/other-cameras.md](docs/other-cameras.md).
+
 You can check a lot without flashing anything:
 
 1. Connect the camera via USB and switch it on. On Linux, `lsusb` showing a
