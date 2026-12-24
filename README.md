@@ -76,6 +76,28 @@ the original file the same way.
   the camera keeps across power-off. What they mean is unknown. Writing
   wrong values there is a good way to brick a camera.
 
+## Analysis tools
+
+`tools/` holds the small scripts used to read the Bauhn firmware. They work
+on any 32-bit ARM image without symbols; addresses in the examples are for
+the CWS 100 firmware above. A write-up of the method (German) lives in the
+homelab repo as `manuals/retro-camera/analysis.md`.
+
+| Script | What it does | Needs |
+|---|---|---|
+| `unpack_app.py fw.bin app.bin` | unpack the program (GPCODEROM start sector, GPZP raw deflate) | – |
+| `strings.py app.bin` | printable strings with offsets | – |
+| `xref.py app.bin 0xe74d8` | literal-pool words and the LDRs that load an address (who prints this string?) | – |
+| `calls.py app.bin 0x555e4` | every B/BL to a function, with constant `r0`–`r3` | capstone (or `--no-args`) |
+| `literals.py app.bin --min 0xc0000000 --strings` | constants by 64 KB block: finds peripheral blocks | – |
+| `getters.py app.bin 0x20e508` | settings getters (`ldr r3,[pc,#4]; ldrb r0,[r3,#n]; bx lr`) and their callers | – |
+| `armdis.py app.bin 3c 140` | A32 disassembly word by word, literals and strings resolved | capstone |
+| `cws100_filters.py app.bin` | brightness/contrast/saturation parameters of every effect function (CWS 100 only) | capstone |
+
+Run the capstone ones with `uv run --with capstone tools/armdis.py …`.
+`tools/armutil.py` holds the shared helpers; `tests/test_tools.py` covers
+the plain-Python parts.
+
 ## Tests
 
 ```sh
