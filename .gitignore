@@ -1,3 +1,4 @@
 *.bin
 *.zip
 __pycache__/
+manual/build/

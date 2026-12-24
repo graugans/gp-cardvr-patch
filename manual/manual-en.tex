@@ -1,0 +1,265 @@
+% User guide (English) for the Bauhn Vintage Digital Camera CWS 100.
+% Build: make (see Makefile). German version: manual-de.tex.
+\documentclass[10pt]{article}
+\usepackage[english]{babel}
+\newcommand{\guidetitle}{Retro camera CWS 100 -- user guide}
+\newcommand{\unofficial}{Unofficial guide, not from the manufacturer}
+\input{style}
+\hypersetup{pdftitle={Bauhn Vintage Digital Camera CWS 100: user guide},
+  pdfauthor={gp-cardvr-patch}}
+
+\begin{document}
+
+\guidecover{Retro camera CWS 100}{Unofficial user guide for the Bauhn
+``Vintage Digital Camera'' CWS 100}{%
+This guide covers what the short leaflet in the box leaves out: setting the
+clock, the memory card, what the resolution setting really does, and how
+firmware updates work. Everything here was tried on a real camera or read
+from its firmware.
+
+It probably also fits other small retro cameras with the same Generalplus
+chip, sold under other names. Buttons and file names may differ.
+
+\vspace{4mm}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\multicolumn{2}{@{}l}{\bfseries\color{accent}Contents}\\\midrule
+Getting started & battery, charging, buttons\\
+Taking photos & resolution, filters, getting photos off\\
+Setting the clock & Linux, macOS, Windows\\
+Memory card & which card, formatting\\
+Firmware & updates and their risks\\
+Troubleshooting & and technical data\\
+\bottomrule
+\end{tabularx}}
+
+\begin{minipage}[b]{0.62\linewidth}\raggedright
+\small Source, firmware analysis and the latest version of this guide:\\[1mm]
+\href{\repourl}{\texttt{github.com/graugans/gp-cardvr-patch}}\\[3mm]
+\scriptsize Version \manualversion. \unofficial. Product names belong to
+their owners. Use at your own risk.
+\end{minipage}\hfill
+\begin{minipage}[b]{0.3\linewidth}\raggedleft
+\qrcode[height=28mm]{\repourl}
+\end{minipage}
+
+\newpage
+\section{Getting started}
+
+\subsection{Battery}
+The camera runs on a \textbf{BL-5B} battery (3.7\,V, 800\,mAh), the same
+format as in old Nokia phones. It goes in through the flap at the bottom;
+mind the polarity. A spare battery is the easiest way to keep shooting.
+
+\subsection{Charging}
+\begin{itemize}
+  \item Charge with a \textbf{USB power adapter} (5\,V, at least 1\,A) and
+    a USB-C cable.
+  \item The LED is \textbf{red while charging} and goes \textbf{off when
+    full}.
+  \item A computer's USB port is fine for copying photos and setting the
+    clock, but use the power adapter for a full charge.
+\end{itemize}
+
+\subsection{Buttons}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Button & Function\\\midrule
+\textbf{ON/OFF} & switch on and off (hold). Short press while on: change
+  the resolution (8, 12, 20, 48\,MP, see next page)\\
+\textbf{Shutter} & take a photo\\
+\textbf{FILTER} & next filter effect; the camera says its name\\
+\bottomrule
+\end{tabularx}
+
+The camera has \textbf{no menu}. Everything else (clock, settings) is done
+with files on the memory card.
+
+\subsection{On USB}
+Connected to a computer, the camera does not switch on by itself: press
+ON/OFF. After a few seconds it shows a \textbf{laptop symbol} and appears
+as a drive. It always becomes a drive; there is no charge-only or webcam
+mode, even though the firmware contains pictures of such a menu.
+
+\section{Taking photos}
+
+\subsection{The truth about megapixels}
+\notebox{The image sensor (Sony IMX371) is read out at
+\textbf{2328\,\texttimes\,1748 pixels, about 4\,MP}. All four resolution
+settings, 8, 12, 20 and 48\,MP, are \textbf{scaled up} from that image.
+Higher settings give bigger files, not more detail.}
+
+Recommendation: use \textbf{8\,MP}. It has the same detail as 48\,MP and
+the smallest files.
+
+\subsection{Filters}
+\textbf{FILTER} steps through eight effects. The camera announces each
+one:
+
+Standard, Black and White, Retro, Dog Eye, Sunset, Beauty, Gothic Style
+and Soft. The effects change brightness, contrast and colour saturation;
+Black and White removes the colour.
+
+The effect is applied when the photo is taken; it cannot be removed later.
+
+\subsection{No date stamp}
+The camera does not print the date into the photo, and there is no option
+for it. The date and time are stored in the photo's \textbf{EXIF data}
+(``Date taken''), which most photo apps show.
+
+\subsection{Getting photos off}
+Connect the camera over USB and switch it on (laptop symbol). The photos
+are in the folder \file{DCIM} and are called \file{PICT0001.jpg},
+\file{PICT0002.jpg} and so on. Copy them, then eject the drive before
+unplugging. A card reader works just as well.
+
+\section{Setting the clock}
+The camera reads the time from a file called \file{timeset.txt} in the
+top folder of the memory card. It does this \textbf{only while connected
+over USB}: putting the file on the card in a card reader is not enough.
+
+\begin{enumerate}
+  \item Connect the camera to the computer with USB-C and press ON/OFF.
+    Wait for the laptop symbol and the drive.
+  \item Write \file{timeset.txt} into the top folder of the drive (next
+    to \file{DCIM}), using one of the commands below.
+  \item Eject the drive, unplug the camera and take a test photo.
+  \item Check the time in the photo's EXIF data.
+\end{enumerate}
+
+\subsection{Linux and macOS}
+Open a terminal in the top folder of the camera drive and run:
+\cmd{date \q+\%Y/\%m/\%d \%H:\%M:\%S\q\ | tr -d \q\textbackslash n\q\ > timeset.txt; sync}
+Check the result with \texttt{exiftool} (package
+\texttt{libimage-exiftool-perl} on Debian and Ubuntu,
+\texttt{perl-Image-ExifTool} on Fedora, Homebrew \texttt{exiftool}):
+\cmd{exiftool -DateTimeOriginal DCIM/PICT*.jpg}
+
+\subsection{Windows}
+The camera puts a helper script \file{update\_time.bat} on the card.
+Double-click it on the camera drive. It only works if Windows shows dates
+as day.month.year (e.g.\ \texttt{24.12.2026}) or year/month/day. With
+month first (\texttt{12/24/2026}, US style) the camera rejects the time.
+In that case use PowerShell instead, with the drive letter of the camera
+(here \texttt{E:}):
+\cmd{(Get-Date).ToString(\q yyyy-MM-dd HH:mm:ss\q, [cultureinfo]::InvariantCulture) | Out-File -NoNewline -Encoding ascii E:\textbackslash timeset.txt}
+Neither way has been tested on Windows yet.
+
+\subsection{Format of \file{timeset.txt}}
+One line, local time, no time zone:
+\begin{itemize}
+  \item \texttt{2026/12/24 14:39:00} (year first, also with \texttt{-} or
+    \texttt{.})
+  \item \texttt{24.12.2026 14:39:00} (day first, also with \texttt{/} or
+    \texttt{-})
+\end{itemize}
+Invalid dates are ignored. The camera deletes the file after reading it.
+
+\subsection{When to set the clock}
+\begin{itemize}
+  \item when daylight saving time starts or ends;
+  \item after the battery was empty or removed for some time;
+  \item when photos are dated \textbf{1 January 2026}: the clock lost
+    power and started again from there.
+\end{itemize}
+A firmware update does \textbf{not} reset the clock.
+
+\section{Memory card}
+\begin{itemize}
+  \item Use a \textbf{microSDHC} card up to 32\,GB, formatted as
+    \textbf{FAT32}. The seller states up to 128\,GB; larger cards
+    usually come as exFAT and have to be formatted as FAT32 first.
+  \item 8\,GB hold about 2,500 photos.
+  \item The camera creates \file{SD\_CHECK.bin} and
+    \file{update\_time.bat} on the card. Leave them there.
+\end{itemize}
+
+\subsection{Formatting}
+\warnbox{Formatting erases the card. Check the device name twice:
+choosing the wrong one erases another disk.}
+
+\textbf{Windows:} Explorer, right-click the card, \emph{Format},
+file system \emph{FAT32} (offered for cards up to 32\,GB).
+
+\textbf{macOS:} find the card with \texttt{diskutil list}, then (here
+\texttt{disk4}):
+\cmd{sudo diskutil eraseDisk FAT32 CAMERA MBRFormat /dev/disk4}
+
+\textbf{Linux:} find the card with \texttt{lsblk}, then (here
+\texttt{sdX}):
+\cmd{sudo wipefs -a /dev/sdX\\
+sudo parted -s /dev/sdX mklabel msdos mkpart primary fat32 1MiB 100\%\\
+sudo mkfs.vfat -F 32 -n CAMERA /dev/sdX1}
+
+\section{Firmware}
+
+\subsection{Updating}
+The manufacturer offers a firmware update (for the CWS 100:
+\file{FW-Update\_CWS100\_8MP-48MP.zip} from \texttt{gt-support.de}). It
+adds the resolution setting.
+\begin{enumerate}
+  \item Charge the battery fully.
+  \item Copy \file{gp\_cardvr\_upgrade.bin} from the ZIP into the top
+    folder of the card (camera on USB as a drive).
+  \item Eject, switch the camera off, unplug it, switch it on again.
+  \item The update runs on its own and ends with ``Upgrade OK''. The
+    camera deletes the file and switches off.
+\end{enumerate}
+The clock keeps its time.
+
+\warnbox{\textbf{\color{warn}Do not interrupt an update.} The camera
+rewrites its whole memory, including the part it needs to start. If the
+battery runs out during the update, the camera will not start again and
+can only be revived by opening it and reprogramming the memory chip.}
+
+\subsection{Modified firmware}
+The project behind this guide can make a quiet version of the firmware
+(only the shutter click, no other sounds) and change the start picture.
+The camera does not check the file, so it accepts such a version, but
+there is no safety net either. Details and warnings are in the repository:
+\href{\repourl}{\texttt{github.com/graugans/gp-cardvr-patch}}. Try it at
+your own risk.
+
+\needspace{16\baselineskip}
+\section{Troubleshooting}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright}p{0.36\linewidth}X@{}}
+\toprule
+Problem & What to do\\\midrule
+Photos dated 1 January 2026 & set the clock, see ``Setting the clock''\\
+Clock did not change & the file must be written while the camera is on
+  USB; check the format; the date 2026/01/01 00:00:00 is ignored\\
+Camera does not switch on at the computer & press ON/OFF; it does not
+  start by itself\\
+Card not recognised & format as FAT32 (MBR), card up to 32\,GB\\
+Photos look soft at 48\,MP & expected: the sensor delivers about 4\,MP\\
+No sound wanted & there is no volume setting; only modified firmware
+  helps\\
+\bottomrule
+\end{tabularx}
+
+\section{Technical data}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Processor & Generalplus GPCV1167B (ARM926, 16\,MB RAM inside)\\
+Image sensor & Sony IMX371, read out at 2328\,\texttimes\,1748 (about
+  4\,MP)\\
+Photo sizes & 8, 12, 20, 48\,MP, all scaled up from 4\,MP\\
+Display & 0.96'' colour, 160\,\texttimes\,80 pixels\\
+Memory card & microSD(HC), FAT32\\
+Battery & BL-5B, 3.7\,V, 800\,mAh (2.96\,Wh)\\
+USB & USB-C, USB 2.0 drive (mass storage)\\
+Clock & real-time clock, set with \file{timeset.txt}\\
+Firmware & SPI flash, update with \file{gp\_cardvr\_upgrade.bin}\\
+\bottomrule
+\end{tabularx}
+
+\vfill
+\begin{minipage}[b]{0.62\linewidth}\raggedright
+\small More details, the firmware analysis and updates of this guide:\\[1mm]
+\href{\repourl}{\texttt{github.com/graugans/gp-cardvr-patch}}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.3\linewidth}\raggedleft
+\qrcode[height=22mm]{\repourl}
+\end{minipage}
+
+\end{document}

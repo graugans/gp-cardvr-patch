@@ -13,6 +13,14 @@ mirror, so a PR will be closed rather than merged.
 > the only way back may be a SPI flash programmer. Nobody here will replace
 > your camera. Charge the battery fully before every update.
 
+## User guide
+
+A user guide for the Bauhn CWS 100 in English and German (A5, PDF), for
+people who just want to use the camera: battery, setting the clock, memory
+card, the truth about megapixels, firmware updates. Download it from the
+[releases](https://github.com/graugans/gp-cardvr-patch/releases); the
+sources are in [manual/](manual/).
+
 ## What it does
 
 The update file contains the program code and, separately, a resource
