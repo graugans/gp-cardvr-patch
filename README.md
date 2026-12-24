@@ -55,6 +55,11 @@ the original file the same way.
 
 ## Findings on the Bauhn CWS 100
 
+- SoC: Generalplus GPCV1167B (ARM926EJ-S, 16 MB DDR in package), FreeRTOS.
+  The update is flashed by the application itself from offset 0, with no
+  checksum; a program that does not boot cannot repair itself.
+- Debug output (`printf`) goes to UART0 at `0xC0060000`, 115200 baud, enabled
+  by default. Pins unknown.
 - 20 PCM sounds (16/24 kHz, mono): power on/off, shutter, button click,
   beeps, one announcement per filter, plus leftovers like autofocus and
   video that this camera never plays. There is no volume setting.
