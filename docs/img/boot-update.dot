@@ -1,0 +1,27 @@
+// Boot and SD-card update flow.
+// Render: dot -Tsvg boot-update.dot -o boot-update.svg
+digraph boot {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.3,
+         label="Boot and firmware update", labelloc=t];
+  node  [shape=box, style="rounded,filled", fillcolor="#f4f4f4", fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9];
+
+  rom   [label="boot ROM 0xFFFF_0000\nreads SPII header, sets DDR/clocks"];
+  bl    [label="bootloader in SRAM\nfinds GPCODEROM, inflates GPZP\nto DDR at 0 (no checksum)"];
+  app   [label="program: start-up code, main,\nheap, FreeRTOS tasks"];
+  mount [label="SD card mounted"];
+  file  [label="gp_cardvr_upgrade.bin\non the card?", shape=diamond, fillcolor="#fde9c9"];
+  set   [label="read Setting.txt\n(if present)"];
+  run   [label="normal operation"];
+  upd   [label="stop tasks; for each 64 KB block from offset 0:\nerase, program 256 B pages, read back + compare\n(no model/version/checksum check)", fillcolor="#f8d7d7"];
+  done  [label="delete file, \"Upgrade OK\",\npower off"];
+  risk  [label="power loss here:\nbootloader gone → SPI programmer", shape=note, fillcolor="#f8d7d7"];
+
+  rom -> bl -> app -> mount -> file;
+  file -> upd [label="yes"];
+  file -> set [label="no"];
+  set -> run;
+  upd -> done;
+  upd -> risk [style=dashed, arrowhead=none];
+  done -> rom [label="next power-on", style=dashed];
+}

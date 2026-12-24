@@ -1,4 +1,4 @@
-# Unit tests on the runner halide
+# Unit tests
 name: Test
 
 on:

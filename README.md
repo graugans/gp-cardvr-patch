@@ -89,8 +89,9 @@ the original file the same way.
 
 `tools/` holds the small scripts used to read the Bauhn firmware. They work
 on any 32-bit ARM image without symbols; addresses in the examples are for
-the CWS 100 firmware above. A write-up of the method (German) lives in the
-homelab repo as `manuals/retro-camera/analysis.md`.
+the CWS 100 firmware above. How they were used is described in
+[docs/analysis.md](docs/analysis.md); the findings are in
+[docs/hardware.md](docs/hardware.md).
 
 | Script | What it does | Needs |
 |---|---|---|
