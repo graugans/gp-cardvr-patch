@@ -25,6 +25,50 @@ request #1 there). recharmera has no licence file, so nothing is copied from
 it here; go there for the details, including how its author brought a
 bricked Charmera back with a SOIC8 clip and a Raspberry Pi Pico.
 
+### How close are the two?
+
+Read from the Charmera image `charmera-v012-2026-01-12-clean.bin` (SHA-256
+`63e39684…0ccb1c`, from the-dumping-grounds, see below) with the tools in
+this repository, nothing flashed:
+
+| | Finding | Status |
+|---|---|---|
+| Boot header | the same `SPII` container with `SRIy` register init as the CWS 100 | proven |
+| SDK | build paths name `GPCV1235F_WIFI_SingleCam_SDK_20191212` | proven |
+| Peripherals | the same blocks: image processor (CDSP) at `0xD080_0000`, MIPI at `0xD0F0_0000`, SD at `0xD110_0000` | proven (`literals.py`) |
+| Image processor | the same register setters, including the DMA buffers for YUV (`+0x300`–`+0x30C`) and RAW (`+0x310`–`+0x318`) | proven (`regacc.py`) |
+| Video | no use of the H.264 block at `0xD150_0000` that the CWS 100 has; videos are AVI | derived |
+| Clock | strings `time.txt` and `pwd.txt`, but no `timeset.txt`; how they are used was not traced | proven present |
+
+So the register map in [raw.md](raw.md) holds for both chips; the program
+around it is different.
+
+Community notes say the Charmera came with two image sensors, an
+OmniVision OV9732 (build v012) and a SuperPix SP140A (builds v006 and
+v008_test), and that a build for one sensor does not drive the other. All
+three builds report the same version stamp `202505201029`. That matches
+what we saw on the CWS 100: the sensor settings are built into the
+firmware.
+
+### Charmera projects
+
+| Project | What |
+|---|---|
+| [aschenbecherwespe/recharmera](https://github.com/aschenbecherwespe/recharmera) | reverse engineering notes and scripts, update format, recovery with SOIC8 clip and Pico |
+| [li9i/charmera-toolkit](https://github.com/li9i/charmera-toolkit) | custom firmware, backups and fixes |
+| [benbadio/keychain-camera-plus](https://github.com/benbadio/keychain-camera-plus) | custom firmware and a UVC webcam mode |
+| [99z/charmera-ex](https://github.com/99z/charmera-ex) | custom firmware with releases |
+| [SODA1127/charmera-st7735-lcd-patch](https://github.com/SODA1127/charmera-st7735-lcd-patch) | colour fix after swapping the LCD for an ST7735S module |
+| [Qooaga/chromacrank](https://github.com/Qooaga/chromacrank) | colour and firmware research |
+| [yeahdef/charmera-print](https://github.com/yeahdef/charmera-print) | print photos on a Bluetooth thermal printer |
+| [the-dumping-grounds/charmera-firmware-v012](https://github.com/the-dumping-grounds/charmera-firmware-v012) | factory image v012 (OV9732), for repair |
+| [the-dumping-grounds/charmera-firmware-v008_test](https://github.com/the-dumping-grounds/charmera-firmware-v008_test) | factory image v008_test (SP140A), for repair |
+
+The factory images are full 2 MiB chip images, not update files. Their
+pages explain how to turn them into an update file, and warn not to copy
+the raw image to the card. Before flashing anything, read your own
+camera's chip: that copy is the only sure way back.
+
 ## Which one is my camera?
 
 These checks change nothing on the camera:
