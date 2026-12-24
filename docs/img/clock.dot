@@ -1,0 +1,31 @@
+// Where the clock lives and how timeset.txt reaches it.
+// Render: dot -Tsvg clock.dot -o clock.svg
+digraph clock {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.5,
+         label="Clock: timeset.txt, RTC and base day", labelloc=t];
+  node  [shape=box, style="rounded,filled", fillcolor="#f4f4f4", fontname="Helvetica", fontsize=10];
+  edge  [fontname="Helvetica", fontsize=9];
+
+  file  [label="timeset.txt on the card\n(only over USB)", fillcolor="#fde9c9"];
+  parse [label="parser 0x426ac\nYYYY/MM/DD or DD.MM.YYYY\nignores 2026/01/01 00:00:00\ndeletes the file"];
+  set   [label="set 0x5ac50\ndate → Julian day − base"];
+  get   [label="read 0x5aa2c\nRTC + base → date"];
+  exif  [label="EXIF DateTimeOriginal"];
+
+  subgraph cluster_rtc {
+    label="RTC block 0xC004_0000 (own supply per vendor)";
+    style="rounded,dashed"; fontname="Helvetica"; fontsize=10;
+    rtc [label="day + second counter\nlost without power", fillcolor="#dbe8f6"];
+  }
+
+  subgraph cluster_flash {
+    label="SPI NOR flash (rewritten by the update)";
+    style="rounded,dashed"; fontname="Helvetica"; fontsize=10;
+    base [label="base day 2461042 = 2026-01-01\n(constant, never written)", fillcolor="#e3f1df"];
+  }
+
+  file -> parse -> set -> rtc;
+  rtc -> get -> exif;
+  base -> set [style=dashed];
+  base -> get [style=dashed];
+}
