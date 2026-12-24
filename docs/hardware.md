@@ -198,6 +198,7 @@ the program then has to be repacked, see "Recovery".
 | Audio | 16-bit DAC, amplifier and speaker switched by GPIO | proven ("open Speaker") |
 | Sounds | 20 WAV files, 16/24 kHz mono, fixed volume (level 8 of 0–16) | proven |
 | Buttons | shutter, ON/OFF, FILTER | proven (key handlers) |
+| Flash | LED next to the viewfinder, slide switch OFF / ON / AUTO on the back | seen on the camera; firmware has flash handling ("disable flash" for burst, selfie, macro from the template) |
 | Clock | RTC with its own supply, "Ext RTC" in the SDK; set with `timeset.txt`, see [clock.md](clock.md) | proven, supply per vendor |
 | Battery | BL-5B (Nokia format), 800 mAh, 2.96 Wh; voltage measured by the ADC | manual, ADC proven ("battery_value") |
 | USB | USB 2.0 device, mass storage only ("GENPLUS USB-MSDC DISK") | proven |
