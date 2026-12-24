@@ -1,0 +1,7 @@
+// Layout of gp_cardvr_upgrade.bin = SPI flash from offset 0.
+// Render: dot -Tsvg flash-layout.dot -o flash-layout.svg
+digraph flash {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=11, label="gp_cardvr_upgrade.bin / SPI flash layout (1,934,336 bytes)", labelloc=t];
+  node  [shape=record, fontname="Helvetica", fontsize=10, style=filled, fillcolor="#f4f4f4"];
+  layout [label="{0x00_0000 | SPII header\l512 B: load address, size,\lregister init (SRIy: DDR, clocks)\l}|{0x00_0200 | bootloader (2nd stage)\l56 KB, runs in internal SRAM\l}|{0x01_0000 | GPCODEROM header\l+0x17 start sector, +0x2E end sector\l}|{0x01_0200 | GPZP + raw deflate (Z_FIXED)\l675 KB → 1,780,208 B program at address 0\l}|{0x0B_8C5C | free\l157 KB\l}|{0x0E_0000 | resources: table \"GP.\\0\"\l20 WAV, JPEG, GPZP images,\lGPRS.PAK (strings, factory settings)\l}"];
+}

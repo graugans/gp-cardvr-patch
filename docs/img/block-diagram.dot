@@ -1,0 +1,56 @@
+// Bauhn CWS 100: block diagram as read from the firmware.
+// Render: dot -Tsvg block-diagram.dot -o block-diagram.svg
+digraph cws100 {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, nodesep=0.15, ranksep=0.5, newrank=true,
+         label="Bauhn CWS 100 – block diagram (read from the firmware, camera not opened)", labelloc=t];
+  node  [shape=box, style="rounded,filled", fillcolor="#f4f4f4", fontname="Helvetica", fontsize=10, width=2.3];
+  edge  [fontname="Helvetica", fontsize=9, arrowsize=0.7];
+
+  subgraph cluster_soc {
+    label="Generalplus GPCV1167B (QFN64)"; style="rounded"; color="#4a6fa5"; fontcolor="#4a6fa5";
+    cpu  [label="ARM926EJ-S\n16 KB I/D cache, 64 KB TCM\nFreeRTOS", fillcolor="#dce6f5"];
+    ddr  [label="16 MB DDR SDRAM\nin package (SIP)", fillcolor="#dce6f5"];
+    sram [label="~220 KB SRAM, boot ROM", fillcolor="#dce6f5"];
+    rtc  [label="RTC (own supply)", fillcolor="#dce6f5"];
+    cdsp [label="ISP \"CDSP\" 0xD080_0000\nAE, AWB, gamma, colour matrix\n→ JPEG codec (H.264 unused)", fillcolor="#dce6f5"];
+
+    mipi  [label="MIPI CSI-2 RX"];
+    i2c   [label="SCCB / I²C"];
+    spifc [label="SPI flash controller"];
+    sdc   [label="SD controller"];
+    spi   [label="SPI"];
+    dac   [label="16-bit audio DAC"];
+    usbd  [label="USB 2.0 device"];
+    gpio  [label="GPIO"];
+    adc   [label="12-bit SAR ADC"];
+    uart  [label="UART0 0xC006_0000"];
+
+    {rank=same; cpu; ddr; sram; rtc; cdsp}
+    {rank=same; mipi; i2c; spifc; sdc; spi; dac; usbd; gpio; adc; uart}
+    cpu -> ddr -> sram -> rtc [style=invis];
+    cdsp -> mipi [dir=back, color="#4a6fa5"];
+  }
+
+  sensor [label="Sony IMX371\n16 MP, read 2×2 binned → 4 MP", fillcolor="#fde9c9"];
+  sccb   [label="(sensor control)", style="rounded,dashed", fillcolor=white];
+  flash  [label="SPI NOR flash ≥ 2 MB\nfirmware + settings", fillcolor="#fde9c9"];
+  card   [label="microSD", fillcolor="#fde9c9"];
+  lcd    [label="TFT 160×80, JD9850", fillcolor="#fde9c9"];
+  amp    [label="amplifier + speaker", fillcolor="#fde9c9"];
+  usbc   [label="USB-C", fillcolor="#fde9c9"];
+  keys   [label="buttons: shutter, ON/OFF, FILTER", fillcolor="#fde9c9"];
+  batt   [label="battery BL-5B 3.7 V, 800 mAh\ncharger IC (not visible)", fillcolor="#fde9c9"];
+  pins   [label="debug pins: unknown\n115200 baud, 3.3 V", style="rounded,dashed", fillcolor=white];
+  {rank=same; sensor; sccb; flash; card; lcd; amp; usbc; keys; batt; pins}
+
+  mipi  -> sensor [dir=back, label="2 lanes RAW10"];
+  i2c   -> sccb   [style=dashed];
+  spifc -> flash  [dir=both];
+  sdc   -> card   [dir=both];
+  spi   -> lcd;
+  dac   -> amp;
+  usbd  -> usbc   [dir=both];
+  gpio  -> keys   [dir=back];
+  adc   -> batt   [dir=back, label="voltage"];
+  uart  -> pins;
+}

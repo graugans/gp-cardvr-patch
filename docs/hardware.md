@@ -1,0 +1,269 @@
+# Bauhn CWS 100: hardware read from the firmware
+
+Datasheet of the retro camera sold by Aldi (art. 862085). The camera has
+**not been opened**. Everything here comes from the manufacturer's firmware
+update (`FW-Update_CWS100_8MP-48MP.zip`, version
+`EF205C_1167_SVN2566_JD9850_160x80_371_20261010__HELLO_48M`) and from the chip
+vendor's product page. Every statement carries a confidence:
+
+- **proven**: in the code, a debug string or a register table
+- **derived**: concluded from addresses, sizes or calls
+- **vendor**: Generalplus product page, not checked on the camera
+- **open**: not known yet
+
+If you open the camera, please check the parts on the board against this.
+How the findings were made is described in [analysis.md](analysis.md).
+
+## Manufacturer
+
+Probably **EFAN Camera** (China), a B2B maker of toy and retro cameras that
+sells the same device to retailers with different resolution claims (hint
+from a Reddit post). The firmware name fits: it starts with `EF205C`,
+probably maker and model. The rest (`1167`, `JD9850_160x80`, `371`, `48M`)
+names chip, display, sensor and advertised resolution; other variants likely
+get their own firmware with a different name.
+
+## Block diagram
+
+![Block diagram](img/block-diagram.svg)
+
+Source: [img/block-diagram.dot](img/block-diagram.dot) (Graphviz,
+`dot -Tsvg block-diagram.dot -o block-diagram.svg`).
+
+## Processor (SoC)
+
+| | | |
+|---|---|---|
+| Chip | Generalplus **GPCV1167B** | derived: "1167" in the firmware name, every feature below matches |
+| CPU | ARM926EJ-S (ARMv5TEJ), code in ARM state | proven: vector table, instruction set; core per vendor |
+| Clock | up to 513 MHz CPU / 171 MHz system | vendor; the actual clock is not visible |
+| Cache, TCM | 16 KB I/D cache, 64 KB TCM | vendor |
+| Internal SRAM | up to 220 KB at `0xF800_0000` | size vendor, address proven (bootloader runs there) |
+| DRAM | 16 MB (128 Mbit) DDR in the chip package (SIP) | vendor, matches the heap end at `0xFB_DFFF` |
+| Package | QFN64 | vendor |
+| OS | FreeRTOS | proven: `pvPortMalloc`, `traceMALLOC` |
+| SDK | Generalplus SDK, layers `drv_l1_*` (registers), `drv_l2_*` (drivers), `gplib` | proven |
+| Build | 2026-10-10 09:58, SVN 2566 | proven |
+
+Limits of the chip you can see on the camera:
+
+- The image processor handles raw data up to **5 MP** (vendor). That is why
+  the firmware reads the 16 MP sensor with 2×2 binning (2328×1748, 4 MP).
+- The JPEG codec goes up to 64 MP. The "48 MP" are an upscaled 4 MP image
+  that the codec can just about store.
+
+## Memory
+
+### No EEPROM
+
+There is no separate chip for settings. The camera stores them on power-off
+with a checksum in the **SPI NOR flash**, next to the firmware (proven:
+store routine with CRC, reading from "NVRAM" = flash). There is no EEPROM
+driver in the code.
+
+### SPI NOR flash (layout of the update file)
+
+The update file is 1,934,336 bytes (`0x1D_8400`), so it fits a 2 MB
+(16 Mbit) flash. The part may be larger; the file does not tell. Maker and
+type of the flash are not in the firmware, the bootloader only reads the
+JEDEC ID (`spi id: 0x%x`).
+
+![Flash layout](img/flash-layout.svg)
+
+| Offset | Size | Content |
+|---|---|---|
+| `0x00_0000` | 512 B | `SPII` header: load address, size, then register init values (`SRIy`, DDR and clocks among them) |
+| `0x00_0200` | 56 KB | second-stage bootloader, runs in internal SRAM |
+| `0x01_0000` | 512 B | `GPCODEROM` header |
+| `0x01_0200` | 675 KB | program, `GPZP` + raw deflate, unpacks to 1,780,208 B |
+| `0x0B_8C5C` | 157 KB | free |
+| `0x0E_0000` | 993 KB | resources: table `GP.\0`, 20 sounds (WAV), images (JPEG, GPZP), `GPRS.PAK` with strings and factory settings |
+
+Boot has three stages (proven by the debug strings):
+
+1. **Boot ROM** in the chip (`0xFFFF_0000`) reads the `SPII` header, applies
+   the register table (DDR, clocks) and loads the bootloader into SRAM
+   ("Romcode load BL time").
+2. **Bootloader** finds `GPCODEROM`, unpacks the program into DDR at
+   address 0 and jumps there ("BOOT LOADER EXIT, Target_Addr").
+3. **Program**: start-up code copies data, clears BSS, sets the stacks and
+   calls `main`, which sets up the heap and starts FreeRTOS.
+
+### Firmware update
+
+The update is run by **the program itself**, not by the boot ROM or the
+bootloader. The bootloader has no SD driver, it only reads the SPI flash
+(proven).
+
+1. When the card is mounted, the program looks for `G:\gp_cardvr_upgrade.bin`
+   (or `gp_cardvr_upgrade_no_del.bin`, which is not deleted afterwards).
+2. It stops all but a few tasks, reads the file in 64 KB chunks and writes it
+   **from flash offset 0**, including the `SPII` header and the bootloader:
+   erase block (up to 20 tries), program 256-byte pages, read back and
+   compare (up to 5 tries).
+3. It deletes the file and shows "Upgrade OK" or "Upgrade Fail".
+
+The only check is the read-back. Neither the update nor the bootloader
+checks model, version or a checksum of the file (proven: no comparison in
+the update code, no CRC tables in the bootloader). The `GPCODEROM` header
+holds only the start and end sector of the packed program (512-byte sectors
+from `0x1_0000`: `+0x17` = 1, `+0x2E` = 1351, matching the file). The program
+is packed with fixed Huffman tables (`Z_FIXED`). Another project has flashed
+modified programs with its own code on the same chip
+(GPCV11_Patch_and_Flash_OTA, see sources), which confirms the missing check.
+Consequences:
+
+- A program that crashes before the card is mounted cannot replace itself.
+  Then only a programmer on the flash chip helps (open the camera), or a USB
+  boot mode of the boot ROM, if there is one. The firmware says nothing
+  about that.
+- Power loss during the update destroys the bootloader, because block 0 is
+  written first. Charge the battery before updating.
+- There is also an update path over Wi-Fi from the template, unreachable on
+  this camera.
+
+![Boot and update flow](img/boot-update.svg)
+
+### CPU memory map
+
+| Address | Content | Confidence |
+|---|---|---|
+| `0x0000_0000` – `0x0010_43DF` | code and constants (1.0 MB), vector table at 0 | proven |
+| `0x0010_43E0` – `0x001B_29EF` | initialised data (0.7 MB) | proven |
+| `0x001B_4000` – `0x0027_33E7` | BSS (0.75 MB), settings struct at `0x0020_E508` | proven |
+| after that | stacks of the CPU modes (4 KB and 8 KB each) | proven |
+| ~`0x0027_A000` – `0x00FB_DFFF` | heap (~13 MB): frame buffers, JPEG, audio | proven |
+| `0x00FC_0000` – `0x00FF_FFFF` | 256 KB at the top of DDR, not in the heap | derived, purpose unknown |
+| `0xC000_0000` – `0xC02F_FFFF` | peripherals (system control, UART, audio, timers, MIPI, …) | derived |
+| `0xD000_0000` – `0xD1FF_FFFF` | bus peripherals, among them `0xD080_0000` image processor, `0xD0F0_0000` MIPI receiver, `0xD110_0000` SD, `0xD150_0000` H.264 | derived from driver accesses |
+| `0xF800_0000` | internal SRAM | proven |
+| `0xFFFF_0000` | boot ROM, high vectors | derived |
+
+## Image sensor
+
+| | | |
+|---|---|---|
+| Sensor | Sony **IMX371**, 16 MP (4656×3496), 1.0 µm pixels | proven (`IMX371_cdsp_mipi_init`), data from Sony |
+| Interface | MIPI CSI-2, 2 lanes, RAW10, 30 fps | proven ("IMX371 2Lane 30fps") |
+| Control | SCCB (I²C) | proven ("sccb write fail") |
+| Mode | a single register table: full array, 2×2 binning, output 2328×1748 | proven |
+| Focus | fixed, minimum distance about 50 cm | manufacturer's manual |
+
+## Image processor and filters
+
+The image processor ("CDSP") starts at `0xD080_0000`. Every filter calls the
+same function (`0x555E4`, command `0x30000015`; a second parameter set via
+`0x55660`, command `0x30000016`) with four numbers. They end up in the unit
+that the Generalplus Linux SDK calls `YbYcSatHue`: brightness, contrast,
+saturation, hue.
+
+| Value | Register | Meaning | Confidence |
+|---|---|---|---|
+| A, signed | `+0x0C` bits 8–15 | brightness (Y offset) | derived (same byte as `YOff` in the Linux SDK) |
+| B, signed | `+0x0C` bits 16–23 | contrast or U offset (colour cast) | open, test photos will tell |
+| C = D | `+0x14` bits 8–23 | saturation U and V, 32 = 1.0 | proven (black and white sets both to 0) |
+| fixed 0/64 | `+0x14C`, `+0x150` | hue as sine/cosine, neutral | proven |
+| fixed | `+0x154` bit 4 | unit enable | proven |
+
+Each filter also sets a tone curve (`0x559A0`) and a colour matrix
+(`0x552B0`). "std" is the default the camera loads at run time.
+
+| Filter | A | B | Saturation | Curve, matrix |
+|---|---|---|---|---|
+| Black and White | std | std | 0 | |
+| Retro | −8 | +2 | 45 | own curve (same as Gothic) |
+| Dog Eye | +25 | −5 | std + 10 | |
+| Sunset | std − 18 | std + 22 | std + 40 | |
+| Beauty | variable | 0 | std + 30 | own curve |
+| Gothic Style | +5 | −2 | 12 | own curve and matrix |
+| Soft | −18 | +12 | 35 | |
+
+The code has 22 effect functions, all behind the same dispatcher
+(`0x31B18`) as the seven above. According to the manual the FILTER key
+reaches eight effects (Standard plus these seven); the rest are template
+leftovers. Among them (A, B, saturation): black and white with −10/+10/0,
+one with −20/+20/10, one with −30/−30, one with saturation 96 (3×), one with
+std − 36/std + 36. Per the Linux SDK the image processor of this family can
+also do negative, binarize, emboss, solarize and sepia; not checked on this
+chip. Read them with `tools/cws100_filters.py`.
+
+A custom filter would only change numbers in the program, no new code. But
+the program then has to be repacked, see "Recovery".
+
+## Display, audio, controls
+
+| | | |
+|---|---|---|
+| Display | TFT 160×80 (0.96"), controller **JD9850**, over SPI | proven (`tft_JD9850_init`, `TFT_SPI_send_buffer`) |
+| Audio | 16-bit DAC, amplifier and speaker switched by GPIO | proven ("open Speaker") |
+| Sounds | 20 WAV files, 16/24 kHz mono, fixed volume (level 8 of 0–16) | proven |
+| Buttons | shutter, ON/OFF, FILTER | proven (key handlers) |
+| Clock | RTC with its own supply, "Ext RTC" in the SDK | proven, supply per vendor |
+| Battery | BL-5B (Nokia format), 800 mAh, 2.96 Wh; voltage measured by the ADC | manual, ADC proven ("battery_value") |
+| USB | USB 2.0 device, mass storage only ("GENPLUS USB-MSDC DISK") | proven |
+| Card | microSD over SD 2.0 | proven |
+
+## Serial console (UART)
+
+The firmware's debug output (`printf`) goes **to UART0 by default**. That is
+the most promising way to watch the camera work without flashing anything.
+
+| | | |
+|---|---|---|
+| Output | `printf` (`0x5CEA0`) checks flags at `0x1AFAF8`: bit 0 = UART, bit 1 = ring buffer. Initial value `0x1`, never changed | proven |
+| Device | UART0 at `0xC006_0000` (control `+0x08`, status `+0x10`); more devices at `0xC007_0000` and `0xC008_0000` | proven |
+| Setup | in the system init (`0x48D80`): UART0 on, TX and RX on, **115200 baud** (`0x1C200`) | proven |
+| Format | probably 8N1, 3.3 V | derived, not checked |
+| Pins | unknown; the firmware does not name the pin mux in clear | open |
+| Input | task name `task_uart_cmd_entry` and "UART RX DATA" strings exist; whether a command line runs is open | open |
+
+For comparison: in the SDK of the sister family GPL326xx (ZTKVR) UART0 is at
+`0xC006_0000` too, 115200 baud, on pins IOE2/IOE3. Whether the GPCV1167B in
+QFN64 is the same must be found on the board: probe test points near the
+chip with a logic analyser or a USB serial adapter (3.3 V!) while switching
+on. The bootloader already prints lines like "Romcode load BL time" and
+"Boot OK".
+
+## Recovery
+
+Because the update runs inside the program, a program that no longer boots
+can only be fixed with a programmer on the SPI flash. This is how the author
+of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
+
+1. Open the camera, battery out, SOIC8 clip on the flash chip.
+2. Raspberry Pi Pico with `pico-serprog` as programmer.
+3. Back up the whole flash first:
+   `flashrom -p serprog:dev=/dev/ttyACM0:115200,spispeed=2M -r backup.bin`
+   (read twice, compare checksums).
+4. To recover: `flashrom … -E`, then `flashrom … -w backup.bin`.
+
+A USB download mode of the boot ROM only shows up in Generalplus factory
+tooling (load a stub into RAM that writes the flash). Whether it engages
+with broken firmware has not been tested by anyone.
+
+## Template leftovers
+
+The firmware is built from a dashcam/action-cam template. In the code but
+unreachable on this camera:
+
+- Wi-Fi stack for an iComm chip (SSV6xxx) with DHCP server and SmartConfig
+- video recording (H.264, MJPEG, AVI/MP4), rear camera, digital zoom
+- webcam (USB Video Class), USB menu (charge / mass storage / PC camera)
+- autofocus sounds, flash LED, motion detection, video timestamp
+- a settings menu with 18 items, replaced by the file `Setting.txt`
+
+A typical cheap platform: one SoC for many products, one firmware template
+for all of them, features switched off by configuration rather than left out.
+
+## Sources
+
+- How the analysis was done: [analysis.md](analysis.md)
+- Generalplus GPCV1167B product page:
+  https://www.generalplus.com/GPCV1167B-dlBsN-1LVuQLvLN5008SVpnSNproduct_detail
+- lr-m, GPCV11_Patch_and_Flash_OTA: patcher and Wi-Fi update for camera
+  glasses with GPCV1167B: https://github.com/lr-m/GPCV11_Patch_and_Flash_OTA
+- Linux SDK for GPL32900B (CDSP driver, effect parameters):
+  https://github.com/wuxuefu/GPCV
+- recharmera, notes on the Kodak Charmera (PR #1), recovery with SOIC8 and
+  Pico: https://github.com/aschenbecherwespe/recharmera
+- ZTKVR, SDK of the GPL326xx family: https://github.com/wythe-lin/ZTKVR
