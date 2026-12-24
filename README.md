@@ -4,6 +4,10 @@ Swap the sounds and the start screen in `gp_cardvr_upgrade.bin`, the
 firmware update file of many cheap cameras and dashcams with a Generalplus
 chip.
 
+This GitHub repository is a mirror. Issues and pull requests are welcome
+here; accepted changes are applied upstream and come back through the
+mirror, so a PR will be closed rather than merged.
+
 > **⚠️ Try this at your own risk!** Flashing modified firmware can brick
 > your camera. If the update is interrupted or the camera rejects the file,
 > the only way back may be a SPI flash programmer. Nobody here will replace
