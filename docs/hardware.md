@@ -48,7 +48,7 @@ surrounding parts, not from a datasheet match or a measurement.
 | Charger | SOP-8 on the display side, marking ends in `4056D`: a linear single-cell Li-ion charger of the 4056 type | photo, type derived |
 | Converters | two 5-pin parts with an inductor each, on the display side | photo, purpose derived |
 | LEDs | two, side by side at the board edge next to USB, each with its own series resistor; see [Status LED](#status-led) | photo |
-| Test pad `TX` | round copper pad at the board edge, between the LEDs and the label `TX`; see [Serial console](#serial-console-uart). No `RX` label found | photo, use as UART derived |
+| Test pad `TX` | round copper pad at the board edge, between the LEDs and the label `TX`; see [Serial console](#serial-console-uart). No `RX` label found | photo; no serial output seen, probably shared with the status LED |
 | Reset | unpopulated footprint `RESET` at the same edge, on the other side of USB | photo |
 | Microphone | footprint `MIC`, unpopulated | photo |
 | Key board | separate board `EF205C-KEY-V02 2026-02-28` with `SHUTTER` and `POWER`, ribbon cable to the connector `TO KEY` | photo |
@@ -374,6 +374,11 @@ status LED: it lit up while a programmer fed 3.3 V in through the flash chip,
 with no USB connected, so the charger chip had no supply. The other one is
 then probably the charge LED (derived); its colour is open.
 
+The `TX` pad probably sits on the same line as this LED (derived from the
+photo, not measured): a thin trace comes from a via, passes under the lower
+resistor and seems to end at the pad, which sits right next to the outer contact
+of the LED. No other trace to that contact is visible.
+
 On the tested camera a blue LED lights when FILTER is held while switching
 on, which the firmware does not explain (see above): it is either wired
 outside the firmware (key line, charger) or a boot mode of the chip.
@@ -388,8 +393,9 @@ outside the firmware (key line, charger) or a boot mode of the chip.
 
 ## Serial console (UART)
 
-The firmware's debug output (`printf`) goes **to UART0 by default**. That is
-the most promising way to watch the camera work without flashing anything.
+**Tried on 2026-12-25 and given up: no text ever arrived from the `TX` pad.**
+The firmware's debug output (`printf`) goes to UART0 by default, but the pad
+is probably the line of the [status LED](#status-led), not a usable console.
 
 | | | |
 |---|---|---|
@@ -397,22 +403,30 @@ the most promising way to watch the camera work without flashing anything.
 | Device | UART0 at `0xC006_0000` (control `+0x08`, status `+0x10`); more devices at `0xC007_0000` and `0xC008_0000` | proven |
 | Setup | in the system init (`0x48D80`): UART0 on, TX and RX on, **115200 baud** (`0x1C200`) | proven |
 | Format | probably 8N1, 3.3 V | derived, not checked |
-| Pins | test pad `TX` on the board edge, probably UART0; the SoC pin is unknown, the firmware does not name the pin mux in clear | pad: photo, UART0 derived; SoC pin open |
+| Pins | unknown; the firmware does not name the pin mux in clear. The test pad `TX` may be UART0 sharing a pin with the status LED (IOC12) | open |
 | Input | task name `task_uart_cmd_entry` and "UART RX DATA" strings exist; whether a command line runs is open | open |
 
 ![TX test pad below the two LEDs](img/cws100-board-tx.jpg)
 
-To listen, with a USB serial adapter set to **3.3 V** (not tried yet):
+What was seen, listening only, with the pad on the RX pin of an adapter:
 
-1. Measure the pad against ground with the camera on. An idle UART line sits
-   at about 3.3 V. If it does not, stop: it may be something else.
-2. Connect the pad to the adapter's RX, and ground to ground. Leave the
-   adapter's TX and supply pins unconnected.
-3. Open the port with 115200 baud, 8N1, then switch the camera on. The
-   bootloader already prints lines like "Romcode load BL time" and "Boot OK".
+| Test | Result |
+|---|---|
+| Voltage at the pad, camera on | about 3.2 V |
+| Raspberry Pi Pico as receiver, 115200 baud | no data; it reported the line as low |
+| CH340 adapter, watching only its RX LED | three pulses of about 0.7 s each, 1.7 s apart. That looks like a line being switched, but the data was not recorded |
 
-This only listens. Sending commands would need the RX line, which has not
-been found. For comparison: in the SDK of the sister family GPL326xx (ZTKVR)
+These results do not fit together completely: 3.2 V and "low" contradict each
+other, and a lit status LED would mean a low pin.
+
+**Still open:** a recording that is known to cover power-on. The bootloader
+has strings like "Romcode load BL time" and "Boot OK" and might print them
+before the program takes the pin for the LED. To check, use an adapter set to
+**3.3 V**, connect only the pad to RX and ground to ground, start recording
+at 115200 baud, 8N1, and only then switch the camera on.
+
+Sending commands would need the RX line, which has not been found. For
+comparison: in the SDK of the sister family GPL326xx (ZTKVR)
 UART0 is at `0xC006_0000` too, 115200 baud, on pins IOE2/IOE3; whether the
 GPCV1167B uses the same pins is open.
 
