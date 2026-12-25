@@ -154,13 +154,13 @@ Consequences:
 The image processor ("CDSP") starts at `0xD080_0000`. Every filter calls the
 same function (`0x555E4`, command `0x30000015`; a second parameter set via
 `0x55660`, command `0x30000016`) with four numbers. They end up in the unit
-that the Generalplus Linux SDK calls `YbYcSatHue`: brightness, contrast,
-saturation, hue.
+that the Generalplus Linux SDK calls `YbYcSatHue`. The test photos (below)
+show: colour cast in Cb and Cr, saturation, hue.
 
 | Value | Register | Meaning | Confidence |
 |---|---|---|---|
-| A, signed | `+0x0C` bits 8–15 | brightness (Y offset) | derived (same byte as `YOff` in the Linux SDK) |
-| B, signed | `+0x0C` bits 16–23 | contrast or U offset (colour cast) | open, test photos will tell |
+| A, signed | `+0x0C` bits 8–15 | colour cast Cb (blue/yellow) | measured on test photos |
+| B, signed | `+0x0C` bits 16–23 | colour cast Cr (red/green) | measured on test photos |
 | C = D | `+0x14` bits 8–23 | saturation U and V, 32 = 1.0 | proven (black and white sets both to 0) |
 | fixed 0/64 | `+0x14C`, `+0x150` | hue as sine/cosine, neutral | proven |
 | fixed | `+0x154` bit 4 | unit enable | proven |
@@ -181,11 +181,50 @@ Each filter also sets a tone curve (`0x559A0`) and a colour matrix
 The code has 22 effect functions, all behind the same dispatcher
 (`0x31B18`) as the seven above. According to the manual the FILTER key
 reaches eight effects (Standard plus these seven); the rest are template
-leftovers. Among them (A, B, saturation): black and white with −10/+10/0,
-one with −20/+20/10, one with −30/−30, one with saturation 96 (3×), one with
+leftovers. Among them (A, B, saturation): black and white with −10/+10/0
+(a sepia, going by the measurement below), one with −20/+20/10, one with −30/−30, one with saturation 96 (3×), one with
 std − 36/std + 36. Per the Linux SDK the image processor of this family can
 also do negative, binarize, emboss, solarize and sepia; not checked on this
 chip. Read them with `tools/cws100_filters.py`.
+
+### Measured on test photos
+
+![All eight filters on the same subject](img/cws100-filters.jpg)
+
+Five series of eight photos each, in the order of the FILTER key. Every
+photo was aligned to the Standard photo of its series and compared block by
+block in YCbCr. The colour cast is the shift at neutral grey (mean of four
+series; in the fifth the framing moves too much). Saturation comes from the
+best aligned series, relative to Standard. "Saturation, code" is C divided by
+a default of 50.
+
+| Filter | A / B in the code | Cast Cb / Cr, measured | Saturation, code | Saturation, measured |
+|---|---|---|---|---|
+| Black and White | std / std | 0 / 0 | 0 | 0 |
+| Retro | −8 / +2 | −27 / +19 | 0.90 | 0.88 |
+| Dog Eye | +25 / −5 | +10 / +8 | 1.20 | 1.09 |
+| Sunset | std − 18 / std + 22 | −28 / +28 | 1.80 | 1.76 |
+| Beauty | variable / 0 | 0 / −2 | 1.60 | 1.61 |
+| Gothic Style | +5 / −2 | +7 / −6 | 0.24 | 0.25 |
+| Soft | −18 / +12 | −23 / +14 | 0.70 | 0.75 |
+
+- **B is not contrast and A is not brightness.** Both shift the colour: A
+  along Cb (positive = blue), B along Cr (positive = red). With Soft and
+  Sunset the cast follows the numbers while the brightness hardly changes.
+- **The default saturation is about 50**, not 32. With that, every filter
+  except Dog Eye fits to about 0.05. The value is inferred from the photos,
+  not read from the firmware.
+- **The default for A and B is 0:** Black and White uses both defaults and
+  comes out exactly colourless.
+- **Brightness and contrast come from the tone curve:** Retro pulls the
+  shadows down, Beauty lifts them and gets flatter, Gothic Style brightens
+  the midtones.
+- **Open:** Retro, Dog Eye and Sunset are warmer than A and B alone explain
+  (Dog Eye should lower Cr but raises it). The tone curve probably acts per
+  colour channel; not checked.
+
+EXIF is no help here: every photo claims 1/200 s, ISO 100 and f/2.6. So auto
+exposure adjusting between two photos can't be ruled out.
 
 A custom filter would only change numbers in the program, no new code. But
 the program then has to be repacked, see "Recovery".
