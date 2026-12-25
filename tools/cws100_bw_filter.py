@@ -4,6 +4,7 @@
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
         [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
         [--noise-filter low|off] [--jpeg-quality 97] [--sharpening 50] [--gold] [--chrome] [--orwo] [--hp5]
+        [--800t] [--velvia]
 
 Changes numbers in the program, no new code: saturation and colour cast of
 that filter become 0, and it gets its own tone curve. The curve replaces one
@@ -22,7 +23,9 @@ nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
 --gold turns Dog Eye into a warm look after Kodak Gold, --chrome turns Beauty
 into a cool, contrasty one after Ektachrome 64, --orwo turns Soft into a muted
 one with greenish shadows after ORWO Wolfen NC 500, --hp5 gives Black and White
-bright midtones and open shadows after Ilford HP5. All are approximations by eye.
+bright midtones and open shadows after Ilford HP5, --800t turns Retro into a cool
+one for lamp light after CineStill 800T, --velvia turns Sunset into a vivid one
+after Fuji Velvia. All are approximations by eye.
 
 Use at your own risk: a program that does not start can only be repaired with
 a clip on the flash chip, see docs/flash-dump.md.
@@ -139,10 +142,10 @@ LOOKS = {
         "name": (6, b"Beauty\0", "Chrome"),
         "curve": (0xEB320, [(0, 0), (24, 10), (48, 32), (80, 68), (112, 109), (144, 152),
                             (176, 190), (208, 222), (232, 240), (255, 254)]),
-        "matrix": (0xEB648, (88, -20, -4, -17, 80, 1, -6, -22, 92)),
+        "matrix": (0xEB774, (88, -20, -4, -17, 80, 1, -6, -22, 92)),
         "words": {
             0x57400: (0xEB320, 0xEB320),
-            0x57A84: (0xEB648, 0xEB648),
+            0x57A84: (0xEB648, 0xEB774),
             0x5734C: (0xE1A00004, 0xE3A00004),  # cast Cb 1 -> +4, set A
             0x57358: (0xE282201E, 0xE2822006),  # saturation default + 30 -> + 6
             0x5735C: (0xE283301E, 0xE2833006),
@@ -180,6 +183,46 @@ LOOKS = {
             0x55D6C: (0xEBA20, 0xEBA20),
             0x56734: (0xE59F1064, 0xE51F19D0),  # curves: pointer at 0x55d6c
             0x56738: (0xE59F2064, 0xE51F29D4),
+        },
+    },
+    "800t": {  # replaces Retro
+        "name": (3, b"Retro\0", "800T"),
+        "curve": (0xEB520, [(0, 8), (24, 24), (48, 46), (80, 80), (112, 118), (144, 155),
+                            (176, 187), (208, 214), (232, 231), (255, 247)]),
+        "matrix": (0xEB788, (85, -16, -5, -16, 75, 5, -8, -9, 81)),
+        "words": {
+            0x571E4: (0xEB520, 0xEB520),
+            0x569AC: (0xEB520, 0xEB788),
+            0x57144: (0xE3A0202D, 0xE3A0202C),  # saturation 45 -> 44, set A
+            0x5714C: (0xE3A01002, 0xE3E01004),  # cast Cr +2 -> -5
+            0x57150: (0xE3E00007, 0xE3A00007),  # cast Cb -8 -> +7
+            0x57158: (0xE3A0202D, 0xE3A0202C),  # the same for set B
+            0x5715C: (0xE3A01002, 0xE3E01004),
+            0x57164: (0xE3E00007, 0xE3A00007),
+            0x57180: (0xE3A0005A, 0xE3A00036),  # warmth 90 -> 54
+            0x5718C: (0xE59F204C, 0xE51F27E8),  # matrix: pointer at 0x569ac
+        },
+    },
+    "velvia": {  # replaces Sunset
+        "name": (5, b"Sunset\0", "Velvia"),
+        "curve": (0xEB648, [(0, 0), (24, 8), (48, 30), (80, 70), (112, 114), (144, 156),
+                            (176, 194), (208, 225), (232, 242), (255, 254)]),
+        "matrix": (0xEB79C, (87, -19, -4, -21, 85, 0, -6, -23, 93)),
+        "words": {
+            0x58B18: (0xEB420, 0xEB648),
+            0x586E0: (0x200B88, 0xEB79C),
+            0x58410: (0xE2811016, 0xE2811002),  # cast Cr +22 -> +2, set A
+            0x58414: (0xE2822028, 0xE2822014),  # saturation default + 40 -> + 20
+            0x58418: (0xE2833028, 0xE2833014),
+            0x5841C: (0xE2400012, 0xE2400000),  # cast Cb -18 -> 0
+            0x58438: (0xE2811016, 0xE2811002),  # the same for set B
+            0x5843C: (0xE2822028, 0xE2822014),
+            0x58440: (0xE2833028, 0xE2833014),
+            0x58444: (0xE2400012, 0xE2400000),
+            0x58464: (0xE3A00046, 0xE3A00042),  # warmth 70 -> 66
+            0x58450: (0xE59F1064, 0xE59F16C0),  # curves: pointer at 0x58b18
+            0x58454: (0xE59F2064, 0xE59F26BC),
+            0x58470: (0xE59F204C, 0xE59F2268),  # matrix: pointer at 0x586e0
         },
     },
 }
@@ -292,6 +335,8 @@ def main(argv=None):
     p.add_argument("--chrome", action="store_true", help="Beauty becomes Chrome")
     p.add_argument("--orwo", action="store_true", help="Soft becomes Orwo")
     p.add_argument("--hp5", action="store_true", help="Black and White becomes HP5")
+    p.add_argument("--800t", action="store_true", help="Retro becomes 800T")
+    p.add_argument("--velvia", action="store_true", help="Sunset becomes Velvia")
     p.add_argument("--sharpening", type=int, default=100, metavar="PERCENT",
                    help="0 to 100 percent of the original strength")
     a = p.parse_args(argv)
