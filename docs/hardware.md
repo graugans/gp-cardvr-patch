@@ -336,6 +336,41 @@ is "3M".
 (`0x247C8`) returns 5 whatever is stored, and the short press of ON/OFF is
 ignored. The long press still switches the camera off. Tried on a camera.
 
+### Noise filter and JPEG quality
+
+The painted look of indoor photos comes from the noise filter of the image
+processor (register `0xD0800280`: bit 0 on/off, bits 4–7 and 8–11 strength,
+bits 12–14 level). The firmware names its function `drv_l2_CdspSetHbNr`. The
+exposure control (`0x4E5B4`) sets it by sensor gain:
+
+| Gain | Strength | Level |
+|---|---|---|
+| from `0x1C00` | 3, 3 | 2 |
+| `0x1400` – `0x1BFF` | 3, 3 | 1 |
+| below (daylight) | 0, 0 | 0 or unchanged |
+
+`--noise-filter low` always uses 0, 0 and level 0, `--noise-filter off` also
+clears the on/off bit. Both act on all photos. Smoothing of the colours and
+sharpening are separate and stay as they are. In an emulator the changed code
+writes the expected register values for every gain range. On a camera, flat
+areas now show grain instead of smears; fine print still looks slightly drawn.
+
+The camera saves photos with JPEG quality 94 and 4:2:0 colour (`0x111E8`, the
+table in the photos is the standard one for 94). The function that builds the
+table (`0x7967C`) gives the standard tables up to 100. Native photos with
+artificial grain, saved again on a computer:
+
+| Quality | Error in brightness (rms) | File size |
+|---|---|---|
+| 94 | 2.3 | 940 KB |
+| 96 | 1.6 | 1150 KB |
+| 98 | 0.8 | 1400 KB |
+| 100 | 0.3 | 1800 KB |
+
+With the noise filter on there is hardly any detail to gain. Without it,
+`--jpeg-quality 97` is a good value; tried on a camera, the photos carry the
+table for 97 and are 700 to 800 KB instead of about 380 KB.
+
 ## Display, audio, controls
 
 | | | |
