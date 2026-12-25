@@ -2,7 +2,7 @@
 """Turn "Gothic Style" into a high-contrast black and white (Bauhn CWS 100 only).
 
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
-        [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
+        [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native | --only-wide]
         [--noise-filter low|off] [--jpeg-quality 97] [--sharpening 50] [--gold] [--chrome] [--orwo] [--hp5]
         [--800t] [--velvia]
 
@@ -17,6 +17,7 @@ firmware already knows that size, only the button skips it. --with-native also
 turns the unused 3 MP into 1856x1392, the size of the source image, so that
 nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
 --only-native always uses that size and turns the short press of ON/OFF off.
+--only-wide does the same with 2304x1728 from a larger part of the sensor.
 
 --noise-filter, --jpeg-quality and --sharpening act on all photos, not only on this filter.
 
@@ -70,6 +71,16 @@ SIZE_NATIVE = {
 SIZE_ONLY_NATIVE = {k: v for k, v in SIZE_NATIVE.items() if k != 0x3287C} | {
     0x247CC: (0xE5D30010, 0xE3A00005),  # ldrb r0, [r3, #16] -> mov r0, #5
     0x3286C: (0xEBFFC7D5, 0xEAFFFDCC),  # bl 0x247c8 -> b 0x31fa4
+}
+
+# Same, but with a larger part of the sensor (2328x1748 pixels) as source image
+SIZE_ONLY_WIDE = SIZE_ONLY_NATIVE | {
+    0xE6B4: (0xE3A00D1D, 0xE3A00C09),   # mov r0, #1856 -> #2304: source
+    0xE6B8: (0xE3A03E57, 0xE3A03D1B),   # mov r3, #1392 -> #1728
+    0xE6BC: (0xE3A01B02, 0xE3A01C09),   # mov r1, #2048 -> #2304: photo
+    0xE6C0: (0xE3A02C06, 0xE3A02D1B),   # mov r2, #1536 -> #1728
+    0xE6D4: (0xE3A03D1D, 0xE3A03C09),   # mov r3, #1856 -> #2304: output of the ISP
+    0xE6D8: (0xE3A0CE57, 0xE3A0CD1B),   # mov ip, #1392 -> #1728
 }
 
 # Noise filter: in the dark the firmware raises its strength (3, 3) and level (1
@@ -328,6 +339,8 @@ def main(argv=None):
                    help="add 5 MP and 1856x1392 without enlarging")
     g.add_argument("--only-native", dest="sizes", action="store_const", const=SIZE_ONLY_NATIVE,
                    help="always 1856x1392, no switching")
+    g.add_argument("--only-wide", dest="sizes", action="store_const", const=SIZE_ONLY_WIDE,
+                   help="always 2304x1728 from a larger part of the sensor, no switching")
     p.add_argument("--noise-filter", choices=NOISE, default="normal",
                    help="low: always as in daylight, off: no noise filter")
     p.add_argument("--jpeg-quality", type=int, default=94, metavar="94..100")

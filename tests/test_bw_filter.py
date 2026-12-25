@@ -27,7 +27,7 @@ def firmware():
 
 def program():
     app = bytearray(0x1B0000)
-    for off, (old, _) in (bw.WORDS | bw.SIZE_NATIVE | bw.SIZE_ONLY_NATIVE | bw.NOISE_OFF
+    for off, (old, _) in (bw.WORDS | bw.SIZE_NATIVE | bw.SIZE_ONLY_NATIVE | bw.SIZE_ONLY_WIDE | bw.NOISE_OFF
                           | bw.jpeg_quality(94) | bw.sharpening(100)).items():
         struct.pack_into("<I", app, off, old)
     return bytes(app)
@@ -48,10 +48,21 @@ class BwFilterTest(unittest.TestCase):
         self.assertEqual(bw.patch_app(app, curve)[off:off + 4], app[off:off + 4])
         got = struct.unpack_from("<I", bw.patch_app(app, curve, bw.SIZE_WRAP), off)[0]
         self.assertEqual(got, 0x03A00004)
-        for sizes in (bw.SIZE_NATIVE, bw.SIZE_ONLY_NATIVE):
+        for sizes in (bw.SIZE_NATIVE, bw.SIZE_ONLY_NATIVE, bw.SIZE_ONLY_WIDE):
             native = bw.patch_app(app, curve, sizes)
             for off, (_, new) in sizes.items():
                 self.assertEqual(struct.unpack_from("<I", native, off)[0], new)
+
+    def test_wide_size(self):
+        def value(word):
+            rot = (word >> 8 & 15) * 2
+            return ((word & 255) >> rot | (word & 255) << (32 - rot)) & 0xFFFFFFFF
+        words = bw.SIZE_ONLY_WIDE
+        for off, size in ((0xE6B4, 2304), (0xE6B8, 1728), (0xE6BC, 2304), (0xE6C0, 1728),
+                          (0xE6D4, 2304), (0xE6D8, 1728)):
+            old, new = words[off]
+            self.assertEqual(value(new), size)
+            self.assertEqual(new >> 12, old >> 12)  # same instruction, same register
 
     def test_noise_and_quality(self):
         app, curve = program(), bytes(256)
