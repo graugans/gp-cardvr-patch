@@ -1,7 +1,8 @@
 # Bauhn CWS 100: hardware read from the firmware
 
-Datasheet of the retro camera sold by Aldi (art. 862085). The camera has
-**not been opened**. Everything here comes from the manufacturer's firmware
+Datasheet of the retro camera sold by Aldi (art. 862085). Our own camera has
+**not been opened**. Except for [Main board](#main-board), which relies on
+photos from another project, everything here comes from the manufacturer's firmware
 update (`FW-Update_CWS100_8MP-48MP.zip`, version
 `EF205C_1167_SVN2566_JD9850_160x80_371_20261010__HELLO_48M`) and from the chip
 vendor's product page. Every statement carries a confidence:
@@ -9,6 +10,7 @@ vendor's product page. Every statement carries a confidence:
 - **proven**: in the code, a debug string or a register table
 - **derived**: concluded from addresses, sizes or calls
 - **vendor**: Generalplus product page, not checked on the camera
+- **photo**: visible in the teardown photos of ttoopp/cws100
 - **open**: not known yet
 
 If you open the camera, please check the parts on the board against this.
@@ -16,12 +18,36 @@ How the findings were made is described in [analysis.md](analysis.md).
 
 ## Manufacturer
 
-Probably **EFAN Camera** (China), a B2B maker of toy and retro cameras that
+**EFAN Tech (Shenzhen)**, a B2B maker of dashcams and digital cameras that
 sells the same device to retailers with different resolution claims (hint
-from a Reddit post). The firmware name fits: it starts with `EF205C`,
-probably maker and model. The rest (`1167`, `JD9850_160x80`, `371`, `48M`)
+from a Reddit post). The main board is labelled `EF205C-MAIN`, the firmware
+name starts with `EF205C`, and EFAN lists an
+["EF205 Retro Digital Camera"](https://www.efancam.com/product/11.html) with
+0.96" screen, 8 to 48 MP and a detachable 800 mAh battery. That EF205C is a
+variant of the EF205 is derived. The rest (`1167`, `JD9850_160x80`, `371`, `48M`)
 names chip, display, sensor and advertised resolution; other variants likely
 get their own firmware with a different name.
+
+## Main board
+
+Read from the photos in [ttoopp/cws100](https://github.com/ttoopp/cws100), a
+teardown of the same model (art. 862085). Not checked on a second camera.
+
+| Part | What the photos show | Status |
+|---|---|---|
+| Board | `EF205C-MAIN-V03-20260327`: revision 3, 27 March 2026 | photo |
+| SoC | QFN under a shield can, marked `16B` / `MGCA5F` / `2604`; no type name. `2604` is probably the date code (week 4 of 2026) | photo, date derived |
+| Flash | 8-pin SOP next to the SoC, under the same shield can; marking not legible | derived |
+| Crystal | 32.768 kHz next to the SoC, for the RTC | photo, purpose derived |
+| Charger | SOP-8, marking reads like `JL4056D`: a linear single-cell Li-ion charger of the 4056 type | marking hard to read, type derived |
+| Supplies | two 5-pin converters with an inductor each on the display side, four more SOT-23 size parts under the shield can | derived |
+| Reset | unpopulated footprint `RESET` at the board edge next to USB | photo |
+| UART | label `TX` at the same edge; which pad belongs to it is not visible | photo, use as UART derived |
+| Battery | three spring contacts | photo |
+
+The back cover is held by clips all around; no cable is attached to it. SoC
+and flash are on the side facing the lens, so the board has to come out to
+reach them.
 
 ## Block diagram
 
@@ -339,7 +365,7 @@ Because the update runs inside the program, a program that no longer boots
 can only be fixed with a programmer on the SPI flash. This is how the author
 of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
 
-1. Open the camera, battery out, SOIC8 clip on the flash chip.
+1. Open the camera (photos: [ttoopp/cws100](https://github.com/ttoopp/cws100)), battery out, SOIC8 clip on the flash chip.
 2. Raspberry Pi Pico with `pico-serprog` as programmer.
 3. Back up the whole flash first:
    `flashrom -p serprog:dev=/dev/ttyACM0:115200,spispeed=2M -r backup.bin`
@@ -375,4 +401,6 @@ for all of them, features switched off by configuration rather than left out.
   https://github.com/wuxuefu/GPCV
 - recharmera, notes on the Kodak Charmera (PR #1), recovery with SOIC8 and
   Pico: https://github.com/aschenbecherwespe/recharmera
+- ttoopp, cws100: teardown of the CWS 100 with photos of the main board:
+  https://github.com/ttoopp/cws100
 - ZTKVR, SDK of the GPL326xx family: https://github.com/wythe-lin/ZTKVR

@@ -134,6 +134,10 @@ the original file the same way.
   the camera keeps across power-off. What they mean is unknown. Writing
   wrong values there is a good way to brick a camera.
 
+What the inside looks like: [ttoopp/cws100](https://github.com/ttoopp/cws100)
+opened the same camera and shows photos of the main board. What can be read
+from them is in [docs/hardware.md](docs/hardware.md#main-board).
+
 ## Analysis tools
 
 `tools/` holds the small scripts used to read the Bauhn firmware. They work
