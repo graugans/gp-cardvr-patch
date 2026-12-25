@@ -1,8 +1,8 @@
 # Bauhn CWS 100: hardware read from the firmware
 
-Datasheet of the retro camera sold by Aldi (art. 862085). Our own camera has
-**not been opened**. Except for [Main board](#main-board), which relies on
-photos from another project, everything here comes from the manufacturer's firmware
+Datasheet of the retro camera sold by Aldi (art. 862085). [Main board](#main-board)
+is read from photos of our own opened camera; nothing on the board has been
+measured yet. Everything else comes from the manufacturer's firmware
 update (`FW-Update_CWS100_8MP-48MP.zip`, version
 `EF205C_1167_SVN2566_JD9850_160x80_371_20261010__HELLO_48M`) and from the chip
 vendor's product page. Every statement carries a confidence:
@@ -10,7 +10,7 @@ vendor's product page. Every statement carries a confidence:
 - **proven**: in the code, a debug string or a register table
 - **derived**: concluded from addresses, sizes or calls
 - **vendor**: Generalplus product page, not checked on the camera
-- **photo**: visible in the teardown photos of ttoopp/cws100
+- **photo**: visible in photos of the opened camera
 - **open**: not known yet
 
 If you open the camera, please check the parts on the board against this.
@@ -30,24 +30,35 @@ get their own firmware with a different name.
 
 ## Main board
 
-Read from the photos in [ttoopp/cws100](https://github.com/ttoopp/cws100), a
-teardown of the same model (art. 862085). Not checked on a second camera.
+Read from photos of our own camera, and compared with the earlier teardown in
+[ttoopp/cws100](https://github.com/ttoopp/cws100). Both cameras have the same
+board revision. Types marked "derived" are concluded from the marking and the
+surrounding parts, not from a datasheet match or a measurement.
+
+![Main board, side facing the lens, shield can removed](img/cws100-board-soc-side.jpg)
 
 | Part | What the photos show | Status |
 |---|---|---|
 | Board | `EF205C-MAIN-V03-20260327`: revision 3, 27 March 2026 | photo |
-| SoC | QFN under a shield can, marked `16B` / `MGCA5F` / `2604`; no type name. `2604` is probably the date code (week 4 of 2026) | photo, date derived |
-| Flash | 8-pin SOP next to the SoC, under the same shield can; marking not legible | derived |
+| SoC | QFN under the shield can, no type name. Ours: `16B` / `MGYPQ5` / `2615`, ttoopp's: `16B` / `MGCA5F` / `2604`. So line 2 looks like a lot code and line 3 like a date code (week 15 and week 4 of 2026) | photo, meaning derived |
+| Flash | SOP-8 under the same shield can, marked `T25S16` / `PETSKB` / `P4T156`: 16 Mbit SPI NOR, see [below](#spi-nor-flash-layout-of-the-update-file) | photo, type derived |
 | Crystal | 32.768 kHz next to the SoC, for the RTC | photo, purpose derived |
-| Charger | SOP-8, marking reads like `JL4056D`: a linear single-cell Li-ion charger of the 4056 type | marking hard to read, type derived |
-| Supplies | two 5-pin converters with an inductor each on the display side, four more SOT-23 size parts under the shield can | derived |
-| Reset | unpopulated footprint `RESET` at the board edge next to USB | photo |
-| UART | label `TX` at the same edge; which pad belongs to it is not visible | photo, use as UART derived |
+| Regulators | four SOT-23-5 under the shield can, marked `1928`, `1912`, `1918`, `1928`; probably 2.8 V, 1.2 V, 1.8 V and 2.8 V | photo, voltages derived |
+| Audio amplifier | 8-pin MSOP marked `4890` / `6021`, probably an LM4890 type | photo, type derived |
+| Charger | SOP-8 on the display side, marking ends in `4056D`: a linear single-cell Li-ion charger of the 4056 type | photo, type derived |
+| Converters | two 5-pin parts with an inductor each, on the display side | photo, purpose derived |
+| LEDs | two, side by side at the board edge next to USB, each with its own series resistor; see [Status LED](#status-led) | photo |
+| Test pad `TX` | round copper pad at the board edge, between the LEDs and the label `TX`; see [Serial console](#serial-console-uart). No `RX` label found | photo, use as UART derived |
+| Reset | unpopulated footprint `RESET` at the same edge, on the other side of USB | photo |
+| Microphone | footprint `MIC`, unpopulated | photo |
+| Key board | separate board `EF205C-KEY-V02 2026-02-28` with `SHUTTER` and `POWER`, ribbon cable to the connector `TO KEY` | photo |
 | Battery | three spring contacts | photo |
 
-The back cover is held by clips all around; no cable is attached to it. SoC
-and flash are on the side facing the lens, so the board has to come out to
-reach them.
+![Main board, display side](img/cws100-board-display-side.jpg)
+
+How to open the camera, with photos: [disassembly.md](disassembly.md). SoC,
+flash, LEDs and the `TX` pad are on the side facing the lens, so the board has to come out to
+reach them. The shield can over SoC and flash is clipped on and glued.
 
 ## Block diagram
 
@@ -89,10 +100,14 @@ driver in the code.
 
 ### SPI NOR flash (layout of the update file)
 
-The update file is 1,934,336 bytes (`0x1D_8400`), so it fits a 2 MB
-(16 Mbit) flash. The part may be larger; the file does not tell. Maker and
-type of the flash are not in the firmware, the bootloader only reads the
-JEDEC ID (`spi id: 0x%x`).
+The chip is marked `T25S16` (photo). Going by the name it holds 16 Mbit = 2 MB,
+which fits the update file of 1,934,336 bytes (`0x1D_8400`). A distributor
+lists a [T25S16](http://www.fs-rank.com/pages/products.html) with 2048K × 8,
+2.7 to 3.6 V and up to 108 MHz, and there is a
+[BrightMoon datasheet](https://en.sekorm.com/doc/1343955.html) for a 16 Mbit
+part of that name. That our chip is this part is derived. Its JEDEC ID is
+**open**: the bootloader reads it (`spi id: 0x%x`), but the firmware does not
+name an expected value.
 
 ![Flash layout](img/flash-layout.svg)
 
@@ -331,11 +346,15 @@ blink states. While the camera powers off, every request is forced to "off".
 | video recording (template, unreachable) | blinks slowly (every 4th tick) |
 | power off (key, low battery, auto power off) | off |
 
-Proven from the code; whether an LED is fitted on IOC12, and its colour,
-is **open**. On the tested camera a blue LED lights when FILTER is held
-while switching on, which the firmware does not explain (see above): it is
-either wired outside the firmware (key line, charger) or a boot mode of the
-chip.
+The table is proven from the code. The board has **two LEDs** at the edge next
+to USB (photo). Probably one is this status LED and the other is driven by
+the charger chip, whose type has its own status outputs (derived). Which is
+which, and their colours, is **open**. To find out: watch them while charging
+with the camera switched off, then switch it on without USB.
+
+On the tested camera a blue LED lights when FILTER is held while switching
+on, which the firmware does not explain (see above): it is either wired
+outside the firmware (key line, charger) or a boot mode of the chip.
 
 ### Other pins
 
@@ -356,15 +375,24 @@ the most promising way to watch the camera work without flashing anything.
 | Device | UART0 at `0xC006_0000` (control `+0x08`, status `+0x10`); more devices at `0xC007_0000` and `0xC008_0000` | proven |
 | Setup | in the system init (`0x48D80`): UART0 on, TX and RX on, **115200 baud** (`0x1C200`) | proven |
 | Format | probably 8N1, 3.3 V | derived, not checked |
-| Pins | unknown; the firmware does not name the pin mux in clear | open |
+| Pins | test pad `TX` on the board edge, probably UART0; the SoC pin is unknown, the firmware does not name the pin mux in clear | pad: photo, UART0 derived; SoC pin open |
 | Input | task name `task_uart_cmd_entry` and "UART RX DATA" strings exist; whether a command line runs is open | open |
 
-For comparison: in the SDK of the sister family GPL326xx (ZTKVR) UART0 is at
-`0xC006_0000` too, 115200 baud, on pins IOE2/IOE3. Whether the GPCV1167B in
-QFN64 is the same must be found on the board: probe test points near the
-chip with a logic analyser or a USB serial adapter (3.3 V!) while switching
-on. The bootloader already prints lines like "Romcode load BL time" and
-"Boot OK".
+![TX test pad below the two LEDs](img/cws100-board-tx.jpg)
+
+To listen, with a USB serial adapter set to **3.3 V** (not tried yet):
+
+1. Measure the pad against ground with the camera on. An idle UART line sits
+   at about 3.3 V. If it does not, stop: it may be something else.
+2. Connect the pad to the adapter's RX, and ground to ground. Leave the
+   adapter's TX and supply pins unconnected.
+3. Open the port with 115200 baud, 8N1, then switch the camera on. The
+   bootloader already prints lines like "Romcode load BL time" and "Boot OK".
+
+This only listens. Sending commands would need the RX line, which has not
+been found. For comparison: in the SDK of the sister family GPL326xx (ZTKVR)
+UART0 is at `0xC006_0000` too, 115200 baud, on pins IOE2/IOE3; whether the
+GPCV1167B uses the same pins is open.
 
 ## Recovery
 
@@ -372,12 +400,16 @@ Because the update runs inside the program, a program that no longer boots
 can only be fixed with a programmer on the SPI flash. This is how the author
 of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
 
-1. Open the camera (photos: [ttoopp/cws100](https://github.com/ttoopp/cws100)), battery out, SOIC8 clip on the flash chip.
-2. Raspberry Pi Pico with `pico-serprog` as programmer.
+1. Open the camera (see [disassembly.md](disassembly.md)), battery and USB out,
+   board out, shield can off. SOIC8 clip on the flash chip; pin 1 is at the dot.
+2. Raspberry Pi Pico with `pico-serprog` as programmer, at 3.3 V.
 3. Back up the whole flash first:
    `flashrom -p serprog:dev=/dev/ttyACM0:115200,spispeed=2M -r backup.bin`
    (read twice, compare checksums).
 4. To recover: `flashrom … -E`, then `flashrom … -w backup.bin`.
+
+Not tried on the CWS 100 yet. Whether flashrom recognises the `T25S16` is
+open; without a known JEDEC ID it may need the chip named by hand (`-c`).
 
 A USB download mode of the boot ROM only shows up in Generalplus factory
 tooling (load a stub into RAM that writes the flash). Whether it engages

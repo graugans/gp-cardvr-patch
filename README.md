@@ -134,9 +134,10 @@ the original file the same way.
   the camera keeps across power-off. What they mean is unknown. Writing
   wrong values there is a good way to brick a camera.
 
-What the inside looks like: [ttoopp/cws100](https://github.com/ttoopp/cws100)
-opened the same camera and shows photos of the main board. What can be read
-from them is in [docs/hardware.md](docs/hardware.md#main-board).
+How to open the camera, with photos, is in
+[docs/disassembly.md](docs/disassembly.md); the parts on the board are listed
+in [docs/hardware.md](docs/hardware.md#main-board). An earlier teardown of the
+same camera: [ttoopp/cws100](https://github.com/ttoopp/cws100).
 
 ## Analysis tools
 
@@ -144,7 +145,8 @@ from them is in [docs/hardware.md](docs/hardware.md#main-board).
 on any 32-bit ARM image without symbols; addresses in the examples are for
 the CWS 100 firmware above. How they were used is described in
 [docs/analysis.md](docs/analysis.md); the findings are in
-[docs/hardware.md](docs/hardware.md), setting the clock in
+[docs/hardware.md](docs/hardware.md), opening the camera in
+[docs/disassembly.md](docs/disassembly.md), setting the clock in
 [docs/clock.md](docs/clock.md), what the firmware offers for RAW images in
 [docs/raw.md](docs/raw.md).
 

@@ -33,7 +33,7 @@ digraph cws100 {
 
   sensor [label="Sony IMX371\n16 MP, read 2×2 binned → 4 MP", fillcolor="#fde9c9"];
   sccb   [label="(sensor control)", style="rounded,dashed", fillcolor=white];
-  flash  [label="SPI NOR flash ≥ 2 MB\nfirmware + settings", fillcolor="#fde9c9"];
+  flash  [label="SPI NOR flash T25S16, 2 MB\nfirmware + settings", fillcolor="#fde9c9"];
   card   [label="microSD", fillcolor="#fde9c9"];
   lcd    [label="TFT 160×80, JD9850", fillcolor="#fde9c9"];
   amp    [label="amplifier + speaker", fillcolor="#fde9c9"];

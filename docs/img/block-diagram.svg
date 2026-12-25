@@ -107,7 +107,7 @@
 <g id="node18" class="node">
 <title>flash</title>
 <path fill="#fde9c9" stroke="black" d="M653.15,-381C653.15,-381 511.55,-381 511.55,-381 505.55,-381 499.55,-375 499.55,-369 499.55,-369 499.55,-357 499.55,-357 499.55,-351 505.55,-345 511.55,-345 511.55,-345 653.15,-345 653.15,-345 659.15,-345 665.15,-351 665.15,-357 665.15,-357 665.15,-369 665.15,-369 665.15,-375 659.15,-381 653.15,-381"/>
-<text xml:space="preserve" text-anchor="middle" x="582.35" y="-366.25" font-family="Helvetica,sans-Serif" font-size="10.00">SPI NOR flash ≥ 2 MB</text>
+<text xml:space="preserve" text-anchor="middle" x="582.35" y="-366.25" font-family="Helvetica,sans-Serif" font-size="10.00">SPI NOR flash T25S16, 2 MB</text>
 <text xml:space="preserve" text-anchor="middle" x="582.35" y="-353.5" font-family="Helvetica,sans-Serif" font-size="10.00">firmware + settings</text>
 </g>
 <!-- spifc&#45;&gt;flash -->
