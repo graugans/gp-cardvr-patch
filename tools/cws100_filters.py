@@ -4,8 +4,9 @@
 Every effect function calls 0x555e4 and 0x55660 (CDSP commands
 0x30000015/16, "YbYcSatHue") with (A, B, C, D): A colour cast Cb, B colour
 cast Cr (both measured on test photos), C = D saturation (32 = 1.0). "std" is the camera default
-loaded at run time. Tone curve (0x559a0) and colour matrix (0x552b0) are not
-decoded here.
+loaded at run time. 0x559a0 (command 0x3000002f) sets the warmth x: the white
+balance multiplies red by x/64 and blue by 64/x. Tone curve (pointer at
+ctx+0x179c) and colour matrix (pointer at ctx+0x1794) are not decoded here.
 
 The tool groups all calls by function, so it also lists effects that no
 button selects. Addresses are for the firmware with SHA-256
@@ -32,6 +33,7 @@ FILTERS = {
     0x57A8C: "Soft",
 }
 HELPERS = {0x555E4: "set A", 0x55660: "set B"}  # two parameter sets
+WARMTH = 0x559A0
 
 
 def func_start(data, off, limit=0x400):
@@ -89,13 +91,18 @@ def main(argv=None):
     d = Path(a.image).read_bytes()
     md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
     groups = {}
-    for off, t, _ in sorted(callers(d, set(HELPERS))):
+    for off, t, _ in sorted(callers(d, {*HELPERS, WARMTH})):
         groups.setdefault(func_start(d, off), []).append((off, t))
     for f in sorted(groups, key=lambda x: x or 0):
         name = FILTERS.get(f, "")
         print(f"{f:#x} {name}" if f is not None else "? (no prologue found)")
         for off, t in groups[f]:
-            print(f"    {off:#x} {HELPERS[t]}  A, B, C, D = {args_before(d, off, md)}")
+            args = args_before(d, off, md)
+            if t == WARMTH:
+                x = args[0] if isinstance(args[0], int) else "std"
+                print(f"    {off:#x} warmth x = {x}")
+            else:
+                print(f"    {off:#x} {HELPERS[t]}  A, B, C, D = {args}")
 
 if __name__ == "__main__":
     main()

@@ -37,6 +37,8 @@ this repository, nothing flashed:
 | SDK | build paths name `GPCV1235F_WIFI_SingleCam_SDK_20191212` | proven |
 | Peripherals | the same blocks: image processor (CDSP) at `0xD080_0000`, MIPI at `0xD0F0_0000`, SD at `0xD110_0000` | proven (`literals.py`) |
 | Image processor | the same register setters, including the DMA buffers for YUV (`+0x300`–`+0x30C`) and RAW (`+0x310`–`+0x318`) | proven (`regacc.py`) |
+| Exposure and white balance | the same library, by its version string: "GP$ v1.5.0 AE AWB library by Comi 20200318" in the Charmera (per Project Sirius), v1.6.3 of 20240422 in the CWS 100 | proven for the CWS 100 |
+| Colour registers | black level `+0x018`, white balance `+0x0C0`–`+0x0D4`, colour cast and saturation `+0x00C`/`+0x014`, edges `+0x290`, table memory `+0x800` are used by both; the Charmera side comes from the notes of charmera-raw, charmera-film-mods and charmera-toolkit | proven for the CWS 100 |
 | Video | no use of the H.264 block at `0xD150_0000` that the CWS 100 has; videos are AVI | derived |
 | Clock | strings `time.txt` and `pwd.txt`, but no `timeset.txt`; how they are used was not traced | proven present |
 
@@ -60,6 +62,8 @@ firmware.
 | [99z/charmera-ex](https://github.com/99z/charmera-ex) | custom firmware with releases |
 | [SODA1127/charmera-st7735-lcd-patch](https://github.com/SODA1127/charmera-st7735-lcd-patch) | colour fix after swapping the LCD for an ST7735S module |
 | [Qooaga/chromacrank](https://github.com/Qooaga/chromacrank) | colour and firmware research |
+| [filmicgaze/charmera-raw](https://github.com/filmicgaze/charmera-raw) | RAW plus JPEG from one exposure, DNG converter |
+| [Hyperlite-Media/charmera-film-mods](https://github.com/Hyperlite-Media/charmera-film-mods) | film looks; good notes on exposure, tone curve, white balance and sharpness |
 | [yeahdef/charmera-print](https://github.com/yeahdef/charmera-print) | print photos on a Bluetooth thermal printer |
 | [the-dumping-grounds/charmera-firmware-v012](https://github.com/the-dumping-grounds/charmera-firmware-v012) | factory image v012 (OV9732), for repair |
 | [the-dumping-grounds/charmera-firmware-v008_test](https://github.com/the-dumping-grounds/charmera-firmware-v008_test) | factory image v008_test (SP140A), for repair |
@@ -68,6 +72,16 @@ The factory images are full 2 MiB chip images, not update files. Their
 pages explain how to turn them into an update file, and warn not to copy
 the raw image to the card. Before flashing anything, read your own
 camera's chip: that copy is the only sure way back.
+
+## Godox C100: the same update file
+
+The Godox C100 also takes a `gp_cardvr_upgrade.bin`, and its program runs from
+RAM like that of the CWS 100. Two projects patch its code:
+[holofermes/godox-c100-mods](https://github.com/holofermes/godox-c100-mods) and
+[kelleyvanevert/godox_c100](https://github.com/kelleyvanevert/godox_c100). The
+first one can send the debug output to `LOG.TXT` on the card, which would
+replace the UART. The sensor and the program differ: do not swap update files
+between the cameras. Nothing of this was tried on the CWS 100.
 
 ## Which one is my camera?
 
