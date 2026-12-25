@@ -170,10 +170,13 @@ bootloader. The bootloader has no SD driver, it only reads the SPI flash
 
 The only check is the read-back. Neither the update nor the bootloader
 checks model, version or a checksum of the file (proven: no comparison in
-the update code, no CRC tables in the bootloader). The `GPCODEROM` header
+the update code). The packed program is followed by the CRC-32 and the length
+of the unpacked one (8 bytes), but the bootloader does not compare them. It
+only unpacks deflate blocks with **fixed Huffman tables** (proven by running
+its unpacker in an emulator), so a repacked program must use `Z_FIXED`, as
+`tools/cws100_bw_filter.py` does. The `GPCODEROM` header
 holds only the start and end sector of the packed program (512-byte sectors
-from `0x1_0000`: `+0x17` = 1, `+0x2E` = 1351, matching the file). The program
-is packed with fixed Huffman tables (`Z_FIXED`). Another project has flashed
+from `0x1_0000`: `+0x17` = 1, `+0x2E` = 1351, matching the file). Another project has flashed
 modified programs with its own code on the same chip
 (GPCV11_Patch_and_Flash_OTA, see sources), which confirms the missing check.
 Consequences:
@@ -298,8 +301,29 @@ a default of 50.
 EXIF is no help here: every photo claims 1/200 s, ISO 100 and f/2.6. So auto
 exposure adjusting between two photos can't be ruled out.
 
-A custom filter would only change numbers in the program, no new code. But
-the program then has to be repacked, see "Recovery".
+### A filter of your own
+
+`tools/cws100_bw_filter.py` turns Gothic Style into a high-contrast black and
+white. It only changes numbers: A, B and saturation become 0, and the filter
+gets its own tone curve at `0xEB420`, which otherwise only an effect without a
+button uses. Then it repacks the program. Tried on a camera: it starts, the
+photos have no colour at all and deep blacks.
+
+The name on the display is English string 7 in `GPRS.PAK` (filter number + 1);
+`--name` replaces it. The voice announcement stays; mute it with
+`gp_cardvr_patch.py`.
+
+### Photo size
+
+The size setting (`+0x10` in the settings struct) picks the target size at
+`0xE61C`. The source is always 1856×1392. Going by the code that is cut from
+the middle of the 2328×1748 sensor image, not scaled down (derived). The size
+itself is proven: enlarging leaves a periodic trace, and photos with 8 and
+5 MP both give 1856×1392.
+
+A short press of ON/OFF counts the setting down from 3 (8 MP) to 0 (48 MP) and
+then starts at 3 again (`0x3286C`). `--with-5mp` makes it start at 4, so 5 MP
+(2592×1944) follows 48 MP. Tried on a camera.
 
 ## Display, audio, controls
 
