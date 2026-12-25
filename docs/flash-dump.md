@@ -94,11 +94,12 @@ and erase.
 - The file starts with `SPII`, and `GPCODEROM` is at `0x1_0000`:
 
   ```sh
-  xxd -l 16 cws100-1.bin
-  xxd -s 0x10000 -l 16 cws100-1.bin
+  od -A x -c -N 16 cws100-1.bin
+  od -A x -c -j 0x10000 -N 16 cws100-1.bin
   ```
 
-- It contains the resources. `list` should print sounds and images:
+- It contains the resources. `list` should print sounds and images. The first
+  line "unknown firmware" is normal, a dump is never the exact update file:
 
   ```sh
   python3 gp_cardvr_patch.py list cws100-1.bin
