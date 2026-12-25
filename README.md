@@ -97,7 +97,8 @@ Python 3.9+.
 
 Then put `out/gp_cardvr_upgrade.bin` into the root directory of the memory
 card (camera on USB as a drive), switch the camera off, unplug, switch it on
-again. The update runs on its own.
+again. The update runs on its own. At the end the camera switches itself
+off, that is normal: switch it on again.
 
 If the camera ignores the file, it probably rejected the change: install
 the original file the same way.
@@ -114,8 +115,13 @@ the original file the same way.
   video that this camera never plays. There is no volume setting.
 - The sensor is a Sony IMX371 (16 MP, MIPI 2-lane). The firmware has a
   single register table for it: full readout with 2×2 binning, output
-  2328×1748 (about 4 MP). Every resolution setting is scaled from that
-  image, so 8 to 48 MP add file size, not detail.
+  2328×1748 (about 4 MP). Photos use only 1856×1392 of it (2.6 MP), going
+  by the code the middle of the image. Every resolution setting is enlarged
+  from that, so 8 to 48 MP add file size, not detail. The enlarging leaves a
+  periodic trace in the photos that gives the same source size, 1856×1392.
+- The firmware also knows 5 MP (2592×1944) and 3 MP (2048×1536), but the
+  button skips them. `tools/cws100_bw_filter.py --with-5mp` adds 5 MP
+  (tried on a camera), see [docs/hardware.md](docs/hardware.md#photo-size).
 - No RAW images: the image processor can write RAW10 frames to memory and
   the driver code is still in the firmware, but a constant flag keeps that
   path off. See [docs/raw.md](docs/raw.md).
@@ -163,6 +169,7 @@ the CWS 100 firmware above. How they were used is described in
 | `getters.py app.bin 0x20e508` | settings getters (`ldr r3,[pc,#4]; ldrb r0,[r3,#n]; bx lr`) and their callers | – |
 | `armdis.py app.bin 3c 140` | A32 disassembly word by word, literals and strings resolved | capstone |
 | `regacc.py app.bin 0xd0800000 0xd0900000` | loads and stores to a register range, per instruction (`--summary`: per register) | capstone |
+| `cws100_bw_filter.py fw.bin out.bin` | turn Gothic Style into a high-contrast black and white; `--name` renames it, `--with-5mp` adds 5 MP ([details](docs/hardware.md#a-filter-of-your-own), CWS 100 only) | – |
 | `cws100_filters.py app.bin` | colour cast, saturation and warmth parameters of every effect function (CWS 100 only) | capstone |
 
 Run the capstone ones with `uv run --with capstone tools/armdis.py …`.
