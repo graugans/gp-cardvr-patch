@@ -2,7 +2,7 @@
 """Turn "Gothic Style" into a high-contrast black and white (Bauhn CWS 100 only).
 
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
-        [--contrast medium] [--name Graphite] [--with-5mp]
+        [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
 
 Changes numbers in the program, no new code: saturation and colour cast of
 that filter become 0, and it gets its own tone curve. The curve replaces one
@@ -11,7 +11,10 @@ again. The input may already have other sounds or another start screen.
 
 --name changes the filter name on the display. --with-5mp adds 5 MP to the
 sizes that a short press of ON/OFF steps through (8, 12, 20, 48, 5, 8 ...). The
-firmware already knows that size, only the button skips it.
+firmware already knows that size, only the button skips it. --with-native also
+turns the unused 3 MP into 1856x1392, the size of the source image, so that
+nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
+--only-native always uses that size and turns the short press of ON/OFF off.
 
 Use at your own risk: a program that does not start can only be repaired with
 a clip on the flash chip, see docs/flash-dump.md.
@@ -45,6 +48,19 @@ WORDS = {
 # 4 is 5 MP.
 SIZE_WRAP = {0x3287C: (0x03A00003, 0x03A00004)}  # moveq r0, #3 -> #4
 
+# 5 is 3 MP (2048x1536), here with the size of the source image
+SIZE_NATIVE = {
+    0x3287C: (0x03A00003, 0x03A00005),  # moveq r0, #3 -> #5
+    0xE6BC: (0xE3A01B02, 0xE3A01D1D),   # mov r1, #2048 -> #1856
+    0xE6C0: (0xE3A02C06, 0xE3A02E57),   # mov r2, #1536 -> #1392
+}
+
+# The getter of the size setting always returns 5, the key goes back to the loop
+SIZE_ONLY_NATIVE = {k: v for k, v in SIZE_NATIVE.items() if k != 0x3287C} | {
+    0x247CC: (0xE5D30010, 0xE3A00005),  # ldrb r0, [r3, #16] -> mov r0, #5
+    0x3286C: (0xEBFFC7D5, 0xEAFFFDCC),  # bl 0x247c8 -> b 0x31fa4
+}
+
 # English string 7 in GPRS.PAK: record (length with NUL, offset), then the text
 PAK, STRINGS, NAME_ID, OLD_NAME = b"GPRSPAK", 0x68, 7, b"Gothic Style\0"
 
@@ -74,9 +90,9 @@ def tone_curve(points):
     return bytes(out)
 
 
-def patch_app(app, curve, with_5mp=False):
+def patch_app(app, curve, sizes=None):
     app = bytearray(app)
-    for off, (old, new) in (WORDS | (SIZE_WRAP if with_5mp else {})).items():
+    for off, (old, new) in (WORDS | (sizes or {})).items():
         if struct.unpack_from("<I", app, off)[0] != old:
             raise ValueError(f"unexpected code at {off:#x}")
         struct.pack_into("<I", app, off, new)
@@ -126,7 +142,13 @@ def main(argv=None):
     p.add_argument("out")
     p.add_argument("--contrast", choices=CONTRAST, default="strong")
     p.add_argument("--name", help="new name of the filter on the display")
-    p.add_argument("--with-5mp", action="store_true", help="add 5 MP to the photo sizes")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--with-5mp", dest="sizes", action="store_const", const=SIZE_WRAP,
+                   help="add 5 MP to the photo sizes")
+    g.add_argument("--with-native", dest="sizes", action="store_const", const=SIZE_NATIVE,
+                   help="add 5 MP and 1856x1392 without enlarging")
+    g.add_argument("--only-native", dest="sizes", action="store_const", const=SIZE_ONLY_NATIVE,
+                   help="always 1856x1392, no switching")
     a = p.parse_args(argv)
     fw = Path(a.firmware).read_bytes()
     app, start, _ = gpzp_app(fw, HEADER)
@@ -137,7 +159,7 @@ def main(argv=None):
             fw = rename(fw, a.name)
         except ValueError as e:
             raise SystemExit(f"error: {e}")
-    new = patch_app(app, tone_curve(CONTRAST[a.contrast]), a.with_5mp)
+    new = patch_app(app, tone_curve(CONTRAST[a.contrast]), a.sizes)
     out = pack(fw, new)
     if gpzp_app(out, HEADER)[0] != new or out[RES_BASE:] != fw[RES_BASE:] or len(out) != len(fw):
         raise SystemExit("error: self-check failed, nothing written")
