@@ -345,7 +345,8 @@ approximations by eye, not measured on film.
 | Orwo | 26/−6/−3 | 26/−7/−4 | 96/−9/0 | 95/−8/−2 | 75/−25/49 | 72/−31/47 |
 | HP5 | 16/0/0 | 16/0/0 | 106/0/0 | 107/0/0 | 68/0/0 | 67/0/0 |
 
-For the plan the warmth counts as (x/64)^0.6, fitted to the older test photos.
+For the plan the warmth counts as (x/64)^0.6, a rough choice because the older
+test photos show less warmth than x alone would give.
 
 ### Photo size
 
