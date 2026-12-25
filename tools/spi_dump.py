@@ -22,6 +22,8 @@ READ_ONLY = {0x9F, 0x05, 0x35, 0x15, 0x03}  # ID, status registers, read data
 
 
 class Serprog:
+    allowed = READ_ONLY
+
     def __init__(self, port):
         self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY)
         tty.setraw(self.fd)
@@ -46,8 +48,8 @@ class Serprog:
         return self.recv(n)
 
     def spi(self, out, n):
-        if out[0] not in READ_ONLY:
-            raise ValueError(f"not a read command: {out[0]:#x}")
+        if out[0] not in self.allowed:
+            raise ValueError(f"command not allowed: {out[0]:#x}")
         head = b"\x13" + struct.pack("<I", len(out))[:3] + struct.pack("<I", n)[:3]
         return self.command(head + out, n)
 
@@ -62,6 +64,47 @@ def dump(dev, size, chunk=4096):
     return bytes(data)
 
 
+def identify(dev, speed):
+    """Set up the programmer, print what is connected, return (ID, size)."""
+    dev.command(b"\x00")
+    print("programmer:", dev.command(b"\x03", 16).rstrip(b"\0").decode("ascii", "replace"))
+    dev.command(b"\x12\x08")
+    speed = struct.unpack("<I", dev.command(b"\x14" + struct.pack("<I", speed), 4))[0]
+    print(f"SPI clock:  {speed} Hz")
+    ids = {dev.spi(b"\x9f", 3) for _ in range(20)}
+    print("JEDEC ID:  ", ", ".join(sorted(i.hex(" ") for i in ids)))
+    if len(ids) != 1 or ids & {b"\0\0\0", b"\xff\xff\xff"}:
+        raise SystemExit("ID missing or unstable: reseat the clip")
+    chip = ids.pop()
+    print("status:    ", " ".join(dev.spi(bytes([c]), 1).hex() for c in (0x05, 0x35, 0x15)))
+    if not 0x10 <= chip[2] <= 0x18:
+        raise SystemExit(f"cannot tell the size from ID byte {chip[2]:#x}")
+    size = 1 << chip[2]
+    print(f"size:       {size} bytes")
+    return chip, size
+
+
+def read_twice(dev, size):
+    print("first read")
+    one = dump(dev, size)
+    print("second read")
+    two = dump(dev, size)
+    if one != two:
+        bad = [i for i in range(size) if one[i] != two[i]]
+        raise SystemExit(f"reads differ in {len(bad)} bytes, first at {bad[0]:#x}: giving up")
+    return one
+
+
+def save_new(path, data):
+    """Write a new file, owned by the user who called sudo."""
+    with open(path, "xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    if "SUDO_UID" in os.environ:
+        os.chown(path, int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"]))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("port")
@@ -73,38 +116,14 @@ def main():
         raise SystemExit(f"{a.output} exists, not overwriting it")
 
     dev = Serprog(a.port)
-    dev.command(b"\x00")
-    print("programmer:", dev.command(b"\x03", 16).rstrip(b"\0").decode("ascii", "replace"))
-    dev.command(b"\x12\x08")
-    speed = struct.unpack("<I", dev.command(b"\x14" + struct.pack("<I", a.speed), 4))[0]
-    print(f"SPI clock:  {speed} Hz")
-
-    ids = {dev.spi(b"\x9f", 3) for _ in range(20)}
-    print("JEDEC ID:  ", ", ".join(sorted(i.hex(" ") for i in ids)))
-    if len(ids) != 1 or ids & {b"\0\0\0", b"\xff\xff\xff"}:
-        raise SystemExit("ID missing or unstable: reseat the clip")
-    chip = ids.pop()
-    print("status:    ", " ".join(dev.spi(bytes([c]), 1).hex() for c in (0x05, 0x35, 0x15)))
-    if not 0x10 <= chip[2] <= 0x18:
-        raise SystemExit(f"cannot tell the size from ID byte {chip[2]:#x}")
-    size = 1 << chip[2]
-    print(f"size:       {size} bytes")
+    chip, size = identify(dev, a.speed)
     if a.id_only:
         return
 
-    print("first read")
-    one = dump(dev, size)
-    print("second read")
-    two = dump(dev, size)
-    if one != two:
-        bad = [i for i in range(size) if one[i] != two[i]]
-        raise SystemExit(f"reads differ in {len(bad)} bytes, first at {bad[0]:#x}: nothing saved")
+    one = read_twice(dev, size)
     if dev.spi(b"\x9f", 3) != chip:
         raise SystemExit("ID changed during the read: nothing saved")
-    with open(a.output, "xb") as f:
-        f.write(one)
-    if "SUDO_UID" in os.environ:
-        os.chown(a.output, int(os.environ["SUDO_UID"]), int(os.environ["SUDO_GID"]))
+    save_new(a.output, one)
     print("both reads are the same")
     print("SPII header:     ", "yes" if one[:4] == b"SPII" else "NO")
     print("GPCODEROM header:", "yes" if b"GPCODEROM" in one[0x10000:0x10020] else "NO")

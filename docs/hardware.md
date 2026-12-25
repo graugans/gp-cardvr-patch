@@ -137,7 +137,7 @@ Read from the dump of one camera:
 |---|---|---|
 | `0x10` | 0 to 3 | open |
 | `0x1B` | 0, 1, 2 | flash OFF / ON / AUTO, same offset as in the settings struct |
-| `0x3D` | 0 to 7 | probably the selected filter (derived) |
+| `0x3D` | 0 to 7 | probably the selected filter (derived). In a second dump after more use, 7 of 8 new records changed it |
 | `0x90`–`0x93` | | probably the checksum (derived): same settings, same value |
 
 What happens when the log area is full is open.
@@ -445,11 +445,12 @@ of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
    [flash-dump.md](flash-dump.md).
 4. To recover: `flashrom … -E`, then `flashrom … -w backup.bin`.
 
-On the CWS 100 only the backup has been done, with
-[`tools/spi_dump.py`](../tools/spi_dump.py) instead of flashrom. **Step 4 does
-not work there as it is:** flashrom 1.6.0 does not know the chip (`5E 40 15`)
-and refuses to write to chips it cannot find. It would need a chip entry
-first.
+On the CWS 100 use [`tools/spi_dump.py`](../tools/spi_dump.py) and
+[`tools/spi_restore.py`](../tools/spi_restore.py) instead: flashrom 1.6.0 does
+not know the chip (`5E 40 15`) and refuses to write to chips it cannot find.
+Backup and writing back both work on the real camera; so far only two sectors
+with settings had to be restored, not a broken firmware. Steps:
+[flash-dump.md](flash-dump.md#writing-the-backup-back).
 
 A USB download mode of the boot ROM only shows up in Generalplus factory
 tooling (load a stub into RAM that writes the flash). Whether it engages

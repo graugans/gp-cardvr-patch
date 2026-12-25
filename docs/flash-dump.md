@@ -1,11 +1,15 @@
-# Bauhn CWS 100: backing up the flash
+# Bauhn CWS 100: backing up and restoring the flash
 
-How to read the firmware flash with a SOIC8 clip and a Raspberry Pi Pico.
+How to read the firmware flash with a SOIC8 clip and a Raspberry Pi Pico, and
+how to write the backup back.
 Make this backup before you flash anything of your own: if a firmware no
 longer boots, it is the way back.
 
 **Status:** done on one CWS 100. The dump matches the firmware file installed
-on that camera byte for byte. Writing it back has **not** been tried.
+on that camera byte for byte. Writing back worked on the same camera: two
+sectors with settings were restored, the whole chip then matched the backup,
+and the camera started and took a photo. Restoring a **broken firmware** has
+only been done in simulation.
 
 ## What you need
 
@@ -145,5 +149,48 @@ contains the manufacturer's firmware and your camera's settings.
 | ID changes from try to try | loose contact: reseat the clip |
 | `reads differ` | the SoC gets power too and may use the flash at the same time. Try `--speed 500000`, shorter wires |
 
-Writing the backup back is a separate, still unsolved step, see
-[Recovery](hardware.md#recovery).
+## Writing the backup back
+
+[`tools/spi_restore.py`](../tools/spi_restore.py) needs `spi_dump.py` in the
+same folder. Wiring, power and the seat of the clip are the same as for
+reading: battery and USB out, the Pico supplies the chip.
+
+1. **Test first.** This writes a pattern to the last 4 KB sector, reads it back
+   and erases it again. It refuses if that sector is not empty:
+
+   ```sh
+   sudo python3 tools/spi_restore.py /dev/ttyACM0 --test
+   ```
+
+2. **Compare.** Without `--write` nothing is written:
+
+   ```sh
+   sudo python3 tools/spi_restore.py /dev/ttyACM0 cws100-flash.bin
+   ```
+
+   A few differing sectors from `0x1E_0000` on are normal: the camera appends
+   its settings there. If far more differ than you expect, check the clip.
+
+3. **Write**, with the checksum you noted when making the backup:
+
+   ```sh
+   sudo python3 tools/spi_restore.py /dev/ttyACM0 cws100-flash.bin \
+     --write --sha256 <checksum>
+   ```
+
+4. After `RESTORE OK`, unplug the Pico, take the clip off, put the battery back
+   and switch the camera on.
+
+What the script does and does not do:
+
+- It saves the current contents to `<image>.replaced-<time>` first.
+- It rewrites only the sectors that differ, checks each one, and reads the
+  whole chip again at the end.
+- It refuses other chip IDs, a set write protection, a wrong checksum and
+  images that are not a full dump. An update file from the SD card is too
+  short, it does not work here.
+- It never erases the whole chip and never writes a status register.
+
+If it ends with `NOT DONE`, the flash may be half written. Do not start the
+camera, reseat the clip and run the same command again. It continues with the
+sectors that still differ.
