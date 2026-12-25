@@ -27,7 +27,7 @@ def firmware():
 
 def program():
     app = bytearray(0xEC000)
-    for off, (old, _) in (bw.WORDS | bw.SIZE_NATIVE).items():
+    for off, (old, _) in (bw.WORDS | bw.SIZE_NATIVE | bw.SIZE_ONLY_NATIVE).items():
         struct.pack_into("<I", app, off, old)
     return bytes(app)
 
@@ -47,9 +47,10 @@ class BwFilterTest(unittest.TestCase):
         self.assertEqual(bw.patch_app(app, curve)[off:off + 4], app[off:off + 4])
         got = struct.unpack_from("<I", bw.patch_app(app, curve, bw.SIZE_WRAP), off)[0]
         self.assertEqual(got, 0x03A00004)
-        native = bw.patch_app(app, curve, bw.SIZE_NATIVE)
-        for off, (_, new) in bw.SIZE_NATIVE.items():
-            self.assertEqual(struct.unpack_from("<I", native, off)[0], new)
+        for sizes in (bw.SIZE_NATIVE, bw.SIZE_ONLY_NATIVE):
+            native = bw.patch_app(app, curve, sizes)
+            for off, (_, new) in sizes.items():
+                self.assertEqual(struct.unpack_from("<I", native, off)[0], new)
 
     def test_unexpected_code(self):
         with self.assertRaises(ValueError):
