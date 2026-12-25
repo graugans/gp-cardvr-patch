@@ -105,10 +105,31 @@ Untested ideas, roughly from easy to hard:
    post-processing (`0x30000000`) to get the YUV for the JPEG. That is what
    the SDK does for "capture from SDRAM".
 
-On the computer: unpack RAW10 (MIPI packing: four pixels in five bytes,
-to be confirmed), pick the Bayer order the sensor table uses (value at
+On the computer: unpack RAW10 (four pixels in five bytes; on the Charmera
+little-endian, see below, not the MIPI layout), pick the Bayer order the sensor table uses (value at
 `ctx+0x824`, written to `+0x010`), and write a DNG. A short Python script
 with `numpy` and a DNG writer is enough.
+
+## It works on the Kodak Charmera
+
+[charmera-raw](https://github.com/filmicgaze/charmera-raw) (MIT) saves a RAW
+frame and a JPEG from the same exposure on a real Charmera, whose image
+processor has the same register map. What its notes and source say, not
+checked on the CWS 100:
+
+- It uses the registers listed above: `+0x240` for the RAW path,
+  `+0x310`–`+0x318` for the DMA buffer. It saves and restores them, plus
+  `+0x018`, `+0x0D0`, `+0x180`, `+0x194`, `+0x208`, `+0x230`, `+0x300`,
+  `+0x304` and `+0x600`.
+- **Packing:** four samples in five bytes, read as one little-endian number:
+  `s0 | s1 << 10 | s2 << 20 | s3 << 30`. MIPI RAW10 would keep the low bits
+  in the fifth byte.
+- **Black level:** `+0x018` subtracts a fixed value before the RAW output, so
+  the white level drops (1023 − 16 = 1007 there).
+- **White balance:** the gains in `+0xC0`–`+0xCC` (R, G, B, G) are stored with
+  the frame and give the DNG its `AsShotNeutral`.
+- The cache has to be invalidated before and after the DMA transfer, and the
+  code waits for the frame end before it touches the buffer.
 
 ## What to expect
 
@@ -122,14 +143,16 @@ with `numpy` and a DNG writer is enough.
 ## Open points
 
 - The capture path from the shutter to the JPEG encoder.
-- The Bayer order and MIPI RAW10 packing of the IMX371 in this
-  configuration.
+- The Bayer order of the IMX371 in this configuration, and whether the
+  RAW10 packing is the same as on the Charmera.
 - Whether the DMA can write a full RAW10 frame into the existing buffer
   (size of the buffer passed in `r1` at `0x59f64`).
 - Board work first: flash backup with a programmer, UART pins.
 
 ## Sources
 
+- charmera-raw: RAW capture on the Kodak Charmera, RF16 file format:
+  https://github.com/filmicgaze/charmera-raw
 - GPL32900 Linux SDK (wuxuefu/gpcv on GitHub): `reg_cdsp.h`, `hal_cdsp.c`,
   `gp_cdsp.c` for register names and the post-processing flow.
 - [hardware.md](hardware.md): sensor mode, memory map, update path,

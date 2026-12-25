@@ -165,18 +165,23 @@ show: colour cast in Cb and Cr, saturation, hue.
 | fixed 0/64 | `+0x14C`, `+0x150` | hue as sine/cosine, neutral | proven |
 | fixed | `+0x154` bit 4 | unit enable | proven |
 
-Each filter also sets a tone curve (`0x559A0`) and a colour matrix
-(`0x552B0`). "std" is the default the camera loads at run time.
+"std" is the default the camera loads at run time. Each filter also sets:
 
-| Filter | A | B | Saturation | Curve, matrix |
-|---|---|---|---|---|
-| Black and White | std | std | 0 | |
-| Retro | −8 | +2 | 45 | own curve (same as Gothic) |
-| Dog Eye | +25 | −5 | std + 10 | |
-| Sunset | std − 18 | std + 22 | std + 40 | |
-| Beauty | variable | 0 | std + 30 | own curve |
-| Gothic Style | +5 | −2 | 12 | own curve and matrix |
-| Soft | −18 | +12 | 35 | |
+| What | How | Confidence |
+|---|---|---|
+| Warmth x | `0x559A0(x)`, command `0x3000002F`. The white balance task (`gp_awb_process`, `0x4FB64`) multiplies the red gain by x/64 and the blue gain by 64/x; they end up in `+0xC0` (R) and `+0xC8` (B). 64 = neutral, above = warmer | proven |
+| Tone curve | pointer at `ctx+0x179C`: 256 bytes, input to output, written to the table memory at `+0x800` (block `0x0E0E`) by `0x84B24`; `+0x14` bit 7 is set afterwards | table proven; that it acts on brightness only is derived |
+| Colour matrix | pointer at `ctx+0x1794`: nine 16-bit values, loaded by `0x552B0` (command `0x3000000E`) into `+0x11C`–`+0x12C` | proven |
+
+| Filter | A | B | Saturation | Warmth x | Curve, matrix |
+|---|---|---|---|---|---|
+| Black and White | std | std | 0 | std | |
+| Retro | −8 | +2 | 45 | 90 | curve `0xEB520` (same as Gothic) |
+| Dog Eye | +25 | −5 | std + 10 | 80 | |
+| Sunset | std − 18 | std + 22 | std + 40 | 70 | |
+| Beauty | variable | 0 | std + 30 | std | curve `0xEB320` |
+| Gothic Style | +5 | −2 | 12 | 50 | curve `0xEB520`, matrix `0xEB620` |
+| Soft | −18 | +12 | 35 | 70 | |
 
 The code has 22 effect functions, all behind the same dispatcher
 (`0x31B18`) as the seven above. According to the manual the FILTER key
@@ -219,9 +224,11 @@ a default of 50.
 - **Brightness and contrast come from the tone curve:** Retro pulls the
   shadows down, Beauty lifts them and gets flatter, Gothic Style brightens
   the midtones.
-- **Open:** Retro, Dog Eye and Sunset are warmer than A and B alone explain
-  (Dog Eye should lower Cr but raises it). The tone curve probably acts per
-  colour channel; not checked.
+- **The rest of the cast is the warmth x.** What A and B do not explain
+  follows x: Retro (90) −19/+17 in Cb/Cr, Dog Eye (80) −15/+13, Sunset (70)
+  −10/+6, Soft (70) −5/+2, Gothic Style (50) +2/−4. The correlation with
+  log(x/64) is about 0.95, from only five points. An earlier version of this
+  page suspected a tone curve per colour channel; that is no longer needed.
 
 EXIF is no help here: every photo claims 1/200 s, ISO 100 and f/2.6. So auto
 exposure adjusting between two photos can't be ruled out.
@@ -375,4 +382,6 @@ for all of them, features switched off by configuration rather than left out.
   https://github.com/wuxuefu/GPCV
 - recharmera, notes on the Kodak Charmera (PR #1), recovery with SOIC8 and
   Pico: https://github.com/aschenbecherwespe/recharmera
+- charmera-raw, charmera-film-mods and charmera-toolkit: image processor of
+  the Kodak Charmera, see [other-cameras.md](other-cameras.md)
 - ZTKVR, SDK of the GPL326xx family: https://github.com/wythe-lin/ZTKVR
