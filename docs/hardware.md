@@ -56,9 +56,8 @@ surrounding parts, not from a datasheet match or a measurement.
 
 ![Main board, display side](img/cws100-board-display-side.jpg)
 
-The back cover is held by clips all around; no cable is attached to it. The
-clips are brittle: a few broke when we opened ours. SoC, flash, LEDs and the
-`TX` pad are on the side facing the lens, so the board has to come out to
+How to open the camera, with photos: [disassembly.md](disassembly.md). SoC,
+flash, LEDs and the `TX` pad are on the side facing the lens, so the board has to come out to
 reach them. The shield can over SoC and flash is clipped on and glued.
 
 ## Block diagram
@@ -401,7 +400,7 @@ Because the update runs inside the program, a program that no longer boots
 can only be fixed with a programmer on the SPI flash. This is how the author
 of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
 
-1. Open the camera (see [Main board](#main-board)), battery and USB out,
+1. Open the camera (see [disassembly.md](disassembly.md)), battery and USB out,
    board out, shield can off. SOIC8 clip on the flash chip; pin 1 is at the dot.
 2. Raspberry Pi Pico with `pico-serprog` as programmer, at 3.3 V.
 3. Back up the whole flash first:

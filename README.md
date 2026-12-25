@@ -144,7 +144,8 @@ from them is in [docs/hardware.md](docs/hardware.md#main-board).
 on any 32-bit ARM image without symbols; addresses in the examples are for
 the CWS 100 firmware above. How they were used is described in
 [docs/analysis.md](docs/analysis.md); the findings are in
-[docs/hardware.md](docs/hardware.md), setting the clock in
+[docs/hardware.md](docs/hardware.md), opening the camera in
+[docs/disassembly.md](docs/disassembly.md), setting the clock in
 [docs/clock.md](docs/clock.md), what the firmware offers for RAW images in
 [docs/raw.md](docs/raw.md).
 
