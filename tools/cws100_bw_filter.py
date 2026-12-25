@@ -3,6 +3,7 @@
 
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
         [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
+        [--noise-filter low|off] [--jpeg-quality 97]
 
 Changes numbers in the program, no new code: saturation and colour cast of
 that filter become 0, and it gets its own tone curve. The curve replaces one
@@ -15,6 +16,8 @@ firmware already knows that size, only the button skips it. --with-native also
 turns the unused 3 MP into 1856x1392, the size of the source image, so that
 nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
 --only-native always uses that size and turns the short press of ON/OFF off.
+
+--noise-filter and --jpeg-quality act on all photos, not only on this filter.
 
 Use at your own risk: a program that does not start can only be repaired with
 a clip on the flash chip, see docs/flash-dump.md.
@@ -61,6 +64,34 @@ SIZE_ONLY_NATIVE = {k: v for k, v in SIZE_NATIVE.items() if k != 0x3287C} | {
     0x3286C: (0xEBFFC7D5, 0xEAFFFDCC),  # bl 0x247c8 -> b 0x31fa4
 }
 
+# Noise filter: in the dark the firmware raises its strength (3, 3) and level (1
+# or 2); in daylight it uses 0. Smoothing of the colours is separate and stays.
+NOISE_LOW = {
+    0x4E710: (0xE3A00002, 0xE3A00000),  # mov r0, #2 -> #0: level, darkest mode
+    0x4E734: (0xE1A01007, 0xE3A01000),  # mov r1, r7 -> #0: strength
+    0x4E738: (0xE1A00007, 0xE3A00000),  # mov r0, r7 -> #0
+    0x4EBE8: (0xE1A00007, 0xE3A00000),  # the same for the two modes before it
+    0x4EC0C: (0xE3A00003, 0xE3A00000),
+    0x4ED2C: (0xE1A00007, 0xE3A00000),
+    0x4ED50: (0xE3A00003, 0xE3A00000),
+    0x55404: (0xE3A0C003, 0xE3A0C000),  # mov ip, #3 -> #0: start values
+    0x5541C: (0xE5CD300B, 0xE5CDC00B),  # strb r3 -> ip
+    0x55420: (0xE5CD300D, 0xE5CDC00D),
+}
+NOISE_OFF = NOISE_LOW | {
+    0x55414: (0xE5CD3008, 0xE5CDC008),  # strb r3 -> ip: enable bit at the start
+    0x4EFC4: (0xE1A00009, 0xE3A00000),  # mov r0, sb -> #0: enable bit later
+}
+NOISE = {"normal": {}, "low": NOISE_LOW, "off": NOISE_OFF}
+
+
+def jpeg_quality(q):
+    """Best photo quality; the firmware uses 94."""
+    if not 94 <= q <= 100:
+        raise ValueError("JPEG quality must be 94 to 100")
+    return {0x111E8: (0xE3A0305E, 0xE3A03000 | q)}  # mov r3, #94
+
+
 # English string 7 in GPRS.PAK: record (length with NUL, offset), then the text
 PAK, STRINGS, NAME_ID, OLD_NAME = b"GPRSPAK", 0x68, 7, b"Gothic Style\0"
 
@@ -90,9 +121,9 @@ def tone_curve(points):
     return bytes(out)
 
 
-def patch_app(app, curve, sizes=None):
+def patch_app(app, curve, extra=None):
     app = bytearray(app)
-    for off, (old, new) in (WORDS | (sizes or {})).items():
+    for off, (old, new) in (WORDS | (extra or {})).items():
         if struct.unpack_from("<I", app, off)[0] != old:
             raise ValueError(f"unexpected code at {off:#x}")
         struct.pack_into("<I", app, off, new)
@@ -149,6 +180,9 @@ def main(argv=None):
                    help="add 5 MP and 1856x1392 without enlarging")
     g.add_argument("--only-native", dest="sizes", action="store_const", const=SIZE_ONLY_NATIVE,
                    help="always 1856x1392, no switching")
+    p.add_argument("--noise-filter", choices=NOISE, default="normal",
+                   help="low: always as in daylight, off: no noise filter")
+    p.add_argument("--jpeg-quality", type=int, default=94, metavar="94..100")
     a = p.parse_args(argv)
     fw = Path(a.firmware).read_bytes()
     app, start, _ = gpzp_app(fw, HEADER)
@@ -159,7 +193,11 @@ def main(argv=None):
             fw = rename(fw, a.name)
         except ValueError as e:
             raise SystemExit(f"error: {e}")
-    new = patch_app(app, tone_curve(CONTRAST[a.contrast]), a.sizes)
+    try:
+        extra = (a.sizes or {}) | NOISE[a.noise_filter] | jpeg_quality(a.jpeg_quality)
+    except ValueError as e:
+        raise SystemExit(f"error: {e}")
+    new = patch_app(app, tone_curve(CONTRAST[a.contrast]), extra)
     out = pack(fw, new)
     if gpzp_app(out, HEADER)[0] != new or out[RES_BASE:] != fw[RES_BASE:] or len(out) != len(fw):
         raise SystemExit("error: self-check failed, nothing written")
