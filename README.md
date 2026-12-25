@@ -128,6 +128,11 @@ the original file the same way.
   `--noise-filter low|off` stops that, `--jpeg-quality 97` keeps more of the
   grain (the camera uses 94), `--sharpening 50` halves the halos at edges, see
   [docs/hardware.md](docs/hardware.md#noise-filter-and-jpeg-quality).
+- The photo number comes from the card: the camera looks for the highest
+  number under `DCIM` and continues with the next one (`0x3FB24`). On an empty
+  card it starts at `PICT0000` again. So copy the photos to a folder per day,
+  or leave the last one on the card, otherwise new photos can overwrite older
+  ones with the same name.
 - No RAW images: the image processor can write RAW10 frames to memory and
   the driver code is still in the firmware, but a constant flag keeps that
   path off. See [docs/raw.md](docs/raw.md).
