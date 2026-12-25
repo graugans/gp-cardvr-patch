@@ -135,7 +135,7 @@ Read from the dump of one camera:
 
 | Offset | Values seen | Meaning |
 |---|---|---|
-| `0x10` | 0 to 3 | open |
+| `0x10` | 0 to 3 | photo size: 0 = 48 MP, 1 = 20, 2 = 12, 3 = 8; the code also has 4 = 5 MP and 5 = 3 MP |
 | `0x1B` | 0, 1, 2 | flash OFF / ON / AUTO, same offset as in the settings struct |
 | `0x3D` | 0 to 7 | probably the selected filter (derived). In a second dump after more use, 7 of 8 new records changed it |
 | `0x90`–`0x93` | | probably the checksum (derived): same settings, same value |

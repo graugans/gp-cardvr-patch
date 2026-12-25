@@ -1,0 +1,77 @@
+import os
+import struct
+import sys
+import unittest
+import zlib
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+
+import cws100_bw_filter as bw
+from armutil import gpzp_app
+
+
+def firmware():
+    """Minimal firmware: program header, resource table, string pack."""
+    fw = bytearray(bw.RES_BASE + 0x1000)
+    fw[bw.HEADER:bw.HEADER + 13] = b"GP\x01\x00GPCODEROM"
+    struct.pack_into("<I", fw, bw.HEADER + 0x17, 1)
+    struct.pack_into("<I", fw, bw.END_SECTOR, 4)
+    fw[bw.RES_BASE + 24:bw.RES_BASE + 31] = bw.PAK
+    struct.pack_into("<I", fw, bw.RES_BASE + 44, 2)
+    pak = bw.RES_BASE + 1024
+    struct.pack_into("<I", fw, pak + bw.STRINGS, 0x101)
+    struct.pack_into("<HHI", fw, pak + 0x101 + 56, 13, 0, 0x180)
+    fw[pak + 0x180:pak + 0x192] = b"Gothic Style\0Soft\0"
+    return bytes(fw), pak
+
+
+def program():
+    app = bytearray(0xEC000)
+    for off, (old, _) in (bw.WORDS | bw.SIZE_WRAP).items():
+        struct.pack_into("<I", app, off, old)
+    return bytes(app)
+
+
+class BwFilterTest(unittest.TestCase):
+    def test_curves(self):
+        for points in bw.CONTRAST.values():
+            curve = bw.tone_curve(points)
+            self.assertEqual(len(curve), 256)
+            self.assertEqual(list(curve), sorted(curve))
+            for x, y in points:
+                self.assertEqual(curve[x], y)
+
+    def test_5mp_only_when_asked(self):
+        app, curve = program(), bytes(256)
+        off = 0x3287C
+        self.assertEqual(bw.patch_app(app, curve)[off:off + 4], app[off:off + 4])
+        got = struct.unpack_from("<I", bw.patch_app(app, curve, True), off)[0]
+        self.assertEqual(got, 0x03A00004)
+
+    def test_unexpected_code(self):
+        with self.assertRaises(ValueError):
+            bw.patch_app(bytes(0xEC000), bytes(256))
+
+    def test_rename(self):
+        fw, pak = firmware()
+        new = bw.rename(fw, "Graphite")
+        self.assertEqual(len(new), len(fw))
+        self.assertEqual(new[pak + 0x180:pak + 0x192], b"Graphite\0\0\0\0\0Soft\0")
+        self.assertEqual(struct.unpack_from("<HHI", new, pak + 0x101 + 56), (9, 0, 0x180))
+        for bad in ("", "Thirteen char", "a\nb", "Grün"):
+            with self.assertRaises(ValueError):
+                bw.rename(fw, bad)
+
+    def test_pack(self):
+        fw, _ = firmware()
+        app = program()
+        out = bw.pack(fw, app)
+        got, start, end = gpzp_app(out, bw.HEADER)
+        self.assertEqual((got, start), (app, bw.STREAM))
+        self.assertEqual(out[bw.STREAM + 4] & 7, 3)  # last block, fixed Huffman
+        self.assertEqual(struct.unpack_from("<II", out, end), (zlib.crc32(app), len(app)))
+        self.assertEqual(out[bw.RES_BASE:], fw[bw.RES_BASE:])
+
+
+if __name__ == "__main__":
+    unittest.main()
