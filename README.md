@@ -146,7 +146,7 @@ on any 32-bit ARM image without symbols; addresses in the examples are for
 the CWS 100 firmware above. How they were used is described in
 [docs/analysis.md](docs/analysis.md); the findings are in
 [docs/hardware.md](docs/hardware.md), opening the camera in
-[docs/disassembly.md](docs/disassembly.md), backing up the flash in
+[docs/disassembly.md](docs/disassembly.md), backing up and restoring the flash in
 [docs/flash-dump.md](docs/flash-dump.md), setting the clock in
 [docs/clock.md](docs/clock.md), what the firmware offers for RAW images in
 [docs/raw.md](docs/raw.md).
@@ -155,6 +155,7 @@ the CWS 100 firmware above. How they were used is described in
 |---|---|---|
 | `unpack_app.py fw.bin app.bin` | unpack the program (GPCODEROM start sector, GPZP raw deflate) | – |
 | `spi_dump.py /dev/ttyACM0 out.bin` | read the flash chip through a Pico with pico-serprog, read commands only ([guide](docs/flash-dump.md)) | Linux |
+| `spi_restore.py /dev/ttyACM0 backup.bin` | compare a backup with the chip; with `--write --sha256 …` write the differing sectors back ([guide](docs/flash-dump.md#writing-the-backup-back)) | Linux |
 | `strings.py app.bin` | printable strings with offsets | – |
 | `xref.py app.bin 0xe74d8` | literal-pool words and the LDRs that load an address (who prints this string?) | – |
 | `calls.py app.bin 0x555e4` | every B/BL to a function, with constant `r0`–`r3` | capstone (or `--no-args`) |
