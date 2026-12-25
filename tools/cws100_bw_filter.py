@@ -81,6 +81,7 @@ SIZE_ONLY_WIDE = SIZE_ONLY_NATIVE | {
     0xE6C0: (0xE3A02C06, 0xE3A02D1B),   # mov r2, #1536 -> #1728
     0xE6D4: (0xE3A03D1D, 0xE3A03C09),   # mov r3, #1856 -> #2304: output of the ISP
     0xE6D8: (0xE3A0CE57, 0xE3A0CD1B),   # mov ip, #1392 -> #1728
+    0xE8978: (0x204D3320, 0x204D3420),  # label on the display: " 3M " -> " 4M "
 }
 
 # Noise filter: in the dark the firmware raises its strength (3, 3) and level (1
