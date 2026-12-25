@@ -350,8 +350,8 @@ exposure control (`0x4E5B4`) sets it by sensor gain:
 | below (daylight) | 0, 0 | 0 or unchanged |
 
 `--noise-filter low` always uses 0, 0 and level 0, `--noise-filter off` also
-clears the on/off bit. Both act on all photos. Smoothing of the colours and
-sharpening are separate and stay as they are. In an emulator the changed code
+clears the on/off bit. Both act on all photos. Smoothing of the colours is
+separate and stays as it is. In an emulator the changed code
 writes the expected register values for every gain range. On a camera, flat
 areas now show grain instead of smears; fine print still looks slightly drawn.
 
@@ -370,6 +370,15 @@ artificial grain, saved again on a computer:
 With the noise filter on there is hardly any detail to gain. Without it,
 `--jpeg-quality 97` is a good value; tried on a camera, the photos carry the
 table for 97 and are 700 to 800 KB instead of about 380 KB.
+
+The sharpening strength (register `0xD0800290`, bits 16–23) is 70 in daylight
+and 50 in the dark, from the bytes at `0x1AFA7F` and `0x1AFA84` in the
+program. The firmware computes two steps between them. `--sharpening 50` sets
+both to 50 percent, 35 and 25. Tried on a camera with the noise filter off: the
+halos at strong edges drop from about 5 to 2.5 percent of the step, the edges
+get about half a pixel wider (4.1 to 4.6 pixels), and the grain stays the same.
+Fine print still looks slightly drawn, so that does not come from the
+sharpening alone.
 
 ## Display, audio, controls
 
