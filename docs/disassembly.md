@@ -51,7 +51,7 @@ back of the lens.
 ## 4. Shield can
 
 The side facing the lens carries the shield can. The `TX` pad and the two
-LEDs at the right edge are outside it, so for the serial console you can stop
+LEDs at the right edge are outside it, so to reach them you can stop
 here.
 
 ![Board with the shield can fitted](img/disassembly-5-shield.jpg)
