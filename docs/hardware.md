@@ -405,7 +405,8 @@ of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
 2. Raspberry Pi Pico with `pico-serprog` as programmer, at 3.3 V.
 3. Back up the whole flash first:
    `flashrom -p serprog:dev=/dev/ttyACM0:115200,spispeed=2M -r backup.bin`
-   (read twice, compare checksums).
+   (read twice, compare checksums). Wiring, pictures and checks:
+   [flash-dump.md](flash-dump.md).
 4. To recover: `flashrom … -E`, then `flashrom … -w backup.bin`.
 
 Not tried on the CWS 100 yet. Whether flashrom recognises the `T25S16` is

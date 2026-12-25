@@ -59,7 +59,7 @@ here.
 SoC and flash are underneath. The can sits in spring clips and is
 fixed with a few dabs of glue. Loosen the glue first, then lift the can
 evenly. What is below it: [Main board](hardware.md#main-board). How to back
-up the flash: [Recovery](hardware.md#recovery).
+up the flash: [flash-dump.md](flash-dump.md).
 
 ## Key board
 
