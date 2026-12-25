@@ -26,9 +26,9 @@ def firmware():
 
 
 def program():
-    app = bytearray(0xEC000)
+    app = bytearray(0x1B0000)
     for off, (old, _) in (bw.WORDS | bw.SIZE_NATIVE | bw.SIZE_ONLY_NATIVE | bw.NOISE_OFF
-                          | bw.jpeg_quality(94)).items():
+                          | bw.jpeg_quality(94) | bw.sharpening(100)).items():
         struct.pack_into("<I", app, off, old)
     return bytes(app)
 
@@ -55,11 +55,16 @@ class BwFilterTest(unittest.TestCase):
 
     def test_noise_and_quality(self):
         app, curve = program(), bytes(256)
-        for extra in (bw.NOISE_LOW, bw.NOISE_OFF, bw.jpeg_quality(97)):
+        for extra in (bw.NOISE_LOW, bw.NOISE_OFF, bw.jpeg_quality(97), bw.sharpening(50)):
             new = bw.patch_app(app, curve, extra)
             for off, (_, word) in extra.items():
                 self.assertEqual(struct.unpack_from("<I", new, off)[0], word)
         self.assertEqual(bw.jpeg_quality(97)[0x111E8][1], 0xE3A03061)
+        for old, new in bw.sharpening(100).values():
+            self.assertEqual(old, new)
+        self.assertEqual([w for _, w in bw.sharpening(50).values()], [0x232C2C00, 25])
+        with self.assertRaises(ValueError):
+            bw.sharpening(101)
         for q in (93, 101):
             with self.assertRaises(ValueError):
                 bw.jpeg_quality(q)

@@ -3,7 +3,7 @@
 
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
         [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
-        [--noise-filter low|off] [--jpeg-quality 97]
+        [--noise-filter low|off] [--jpeg-quality 97] [--sharpening 50]
 
 Changes numbers in the program, no new code: saturation and colour cast of
 that filter become 0, and it gets its own tone curve. The curve replaces one
@@ -17,7 +17,7 @@ turns the unused 3 MP into 1856x1392, the size of the source image, so that
 nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
 --only-native always uses that size and turns the short press of ON/OFF off.
 
---noise-filter and --jpeg-quality act on all photos, not only on this filter.
+--noise-filter, --jpeg-quality and --sharpening act on all photos, not only on this filter.
 
 Use at your own risk: a program that does not start can only be repaired with
 a clip on the flash chip, see docs/flash-dump.md.
@@ -90,6 +90,14 @@ def jpeg_quality(q):
     if not 94 <= q <= 100:
         raise ValueError("JPEG quality must be 94 to 100")
     return {0x111E8: (0xE3A0305E, 0xE3A03000 | q)}  # mov r3, #94
+
+
+def sharpening(percent):
+    """Sharpening for daylight (70) and darkness (50); steps between are computed."""
+    if not 0 <= percent <= 100:
+        raise ValueError("sharpening must be 0 to 100 percent")
+    day, night = 70 * percent // 100, 50 * percent // 100
+    return {0x1AFA7C: (0x462C2C00, day << 24 | 0x2C2C00), 0x1AFA84: (0x32, night)}
 
 
 # English string 7 in GPRS.PAK: record (length with NUL, offset), then the text
@@ -183,6 +191,8 @@ def main(argv=None):
     p.add_argument("--noise-filter", choices=NOISE, default="normal",
                    help="low: always as in daylight, off: no noise filter")
     p.add_argument("--jpeg-quality", type=int, default=94, metavar="94..100")
+    p.add_argument("--sharpening", type=int, default=100, metavar="PERCENT",
+                   help="0 to 100 percent of the original strength")
     a = p.parse_args(argv)
     fw = Path(a.firmware).read_bytes()
     app, start, _ = gpzp_app(fw, HEADER)
@@ -194,7 +204,8 @@ def main(argv=None):
         except ValueError as e:
             raise SystemExit(f"error: {e}")
     try:
-        extra = (a.sizes or {}) | NOISE[a.noise_filter] | jpeg_quality(a.jpeg_quality)
+        extra = ((a.sizes or {}) | NOISE[a.noise_filter] | jpeg_quality(a.jpeg_quality)
+                 | sharpening(a.sharpening))
     except ValueError as e:
         raise SystemExit(f"error: {e}")
     new = patch_app(app, tone_curve(CONTRAST[a.contrast]), extra)
