@@ -174,7 +174,7 @@ the CWS 100 firmware above. How they were used is described in
 | `getters.py app.bin 0x20e508` | settings getters (`ldr r3,[pc,#4]; ldrb r0,[r3,#n]; bx lr`) and their callers | – |
 | `armdis.py app.bin 3c 140` | A32 disassembly word by word, literals and strings resolved | capstone |
 | `regacc.py app.bin 0xd0800000 0xd0900000` | loads and stores to a register range, per instruction (`--summary`: per register) | capstone |
-| `cws100_bw_filter.py fw.bin out.bin` | turn Gothic Style into a high-contrast black and white; `--name` renames it, `--with-5mp` adds 5 MP, `--with-native` 5 MP and 1856×1392, `--only-native` always takes 1856×1392; `--noise-filter low\|off`, `--jpeg-quality 97` and `--sharpening 50` act on all photos ([details](docs/hardware.md#a-filter-of-your-own), CWS 100 only) | – |
+| `cws100_bw_filter.py fw.bin out.bin` | turn Gothic Style into a high-contrast black and white; `--name` renames it, `--gold`, `--chrome`, `--orwo` and `--hp5` turn four more filters into [film looks](docs/hardware.md#film-looks), `--with-5mp` adds 5 MP, `--with-native` 5 MP and 1856×1392, `--only-native` always takes 1856×1392; `--noise-filter low\|off`, `--jpeg-quality 97` and `--sharpening 50` act on all photos ([details](docs/hardware.md#a-filter-of-your-own), CWS 100 only) | – |
 | `cws100_filters.py app.bin` | colour cast, saturation and warmth parameters of every effect function (CWS 100 only) | capstone |
 
 Run the capstone ones with `uv run --with capstone tools/armdis.py …`.

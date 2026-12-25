@@ -3,7 +3,7 @@
 
     tools/cws100_bw_filter.py gp_cardvr_upgrade.bin out.bin
         [--contrast medium] [--name Graphite] [--with-5mp | --with-native | --only-native]
-        [--noise-filter low|off] [--jpeg-quality 97] [--sharpening 50]
+        [--noise-filter low|off] [--jpeg-quality 97] [--sharpening 50] [--gold] [--chrome] [--orwo] [--hp5]
 
 Changes numbers in the program, no new code: saturation and colour cast of
 that filter become 0, and it gets its own tone curve. The curve replaces one
@@ -18,6 +18,11 @@ nothing is enlarged (8, 12, 20, 48, native, 5, 8 ...). The display says 3M.
 --only-native always uses that size and turns the short press of ON/OFF off.
 
 --noise-filter, --jpeg-quality and --sharpening act on all photos, not only on this filter.
+
+--gold turns Dog Eye into a warm look after Kodak Gold, --chrome turns Beauty
+into a cool, contrasty one after Ektachrome 64, --orwo turns Soft into a muted
+one with greenish shadows after ORWO Wolfen NC 500, --hp5 gives Black and White
+bright midtones and open shadows after Ilford HP5. All are approximations by eye.
 
 Use at your own risk: a program that does not start can only be repaired with
 a clip on the flash chip, see docs/flash-dump.md.
@@ -103,6 +108,82 @@ def sharpening(percent):
 # English string 7 in GPRS.PAK: record (length with NUL, offset), then the text
 PAK, STRINGS, NAME_ID, OLD_NAME = b"GPRSPAK", 0x68, 7, b"Gothic Style\0"
 
+# Film looks. Curve points are (default output, new output), so they are applied
+# on top of the default curve. The matrix has 64 = 1.0, each row adds up to 64.
+# Tables: Beauty's own curve, and those of effects that no button selects.
+STD_CURVE = 0xEC1AC
+LOOKS = {
+    "gold": {  # replaces Dog Eye
+        "name": (4, b"Dog Eye\0", "Gold"),
+        "curve": (0xEB220, [(0, 9), (32, 38), (64, 72), (96, 107), (128, 141), (160, 173),
+                            (192, 202), (224, 227), (255, 246)]),
+        "matrix": (0xEB634, (79, -9, -6, -11, 75, 0, -8, -12, 84)),
+        "words": {
+            0x57854: (0xEB220, 0xEB220),        # pointers used below, only checked
+            0x57630: (0xEB634, 0xEB634),
+            0x56B14: (0xE3E01004, 0xE3A01005),  # cast Cr -5 -> +5, set A
+            0x56B20: (0xE282200A, 0xE2822005),  # saturation default + 10 -> + 5
+            0x56B24: (0xE283300A, 0xE2833005),
+            0x56B28: (0xE3A00019, 0xE3E00009),  # cast Cb +25 -> -10
+            0x56B34: (0xE3E01004, 0xE3A01005),  # the same for set B
+            0x56B40: (0xE282200A, 0xE2822005),
+            0x56B44: (0xE283300A, 0xE2833005),
+            0x56B48: (0xE3A00019, 0xE3E00009),
+            0x56B54: (0xE59F1064, 0xE59F1CF8),  # curves: pointer at 0x57854
+            0x56B58: (0xE59F2064, 0xE59F2CF4),
+            0x56B68: (0xE3A00050, 0xE3A0004A),  # warmth 80 -> 74
+            0x56B74: (0xE59F204C, 0xE59F2AB4),  # matrix: pointer at 0x57630
+        },
+    },
+    "chrome": {  # replaces Beauty
+        "name": (6, b"Beauty\0", "Chrome"),
+        "curve": (0xEB320, [(0, 0), (24, 10), (48, 32), (80, 68), (112, 109), (144, 152),
+                            (176, 190), (208, 222), (232, 240), (255, 254)]),
+        "matrix": (0xEB648, (88, -20, -4, -17, 80, 1, -6, -22, 92)),
+        "words": {
+            0x57400: (0xEB320, 0xEB320),
+            0x57A84: (0xEB648, 0xEB648),
+            0x5734C: (0xE1A00004, 0xE3A00004),  # cast Cb 1 -> +4, set A
+            0x57358: (0xE282201E, 0xE2822006),  # saturation default + 30 -> + 6
+            0x5735C: (0xE283301E, 0xE2833006),
+            0x57378: (0xE1A00004, 0xE3A00004),  # the same for set B
+            0x5737C: (0xE282201E, 0xE2822006),
+            0x57380: (0xE283301E, 0xE2833006),
+            0x5739C: (0xE5D303D0, 0xE3A0003E),  # warmth: default (64) -> 62
+            0x573A8: (0xE59F204C, 0xE59F26D4),  # matrix: pointer at 0x57A84
+        },
+    },
+    "orwo": {  # replaces Soft; its warmth, 70, stays
+        "name": (8, b"Soft\0", "Orwo"),
+        "curve": (0xEB860, [(0, 12), (32, 34), (64, 62), (96, 97), (128, 134), (160, 168),
+                            (192, 196), (224, 220), (255, 240)]),
+        "matrix": (0xEB760, (83, -13, -6, -10, 71, 3, -4, -13, 81)),
+        "words": {
+            0x588F8: (0xEB860, 0xEB860),
+            0x5762C: (0xEB760, 0xEB760),
+            0x57BEC: (0xE3A02023, 0xE3A02026),  # saturation 35 -> 38, set A
+            0x57BF4: (0xE3A0100C, 0xE3E01003),  # cast Cr +12 -> -4
+            0x57BF8: (0xE3E00011, 0xE3E00003),  # cast Cb -18 -> -4
+            0x57C00: (0xE3A02023, 0xE3A02026),  # the same for set B
+            0x57C08: (0xE3A0100C, 0xE3E01003),
+            0x57C0C: (0xE3E00011, 0xE3E00003),
+            0x57C18: (0xE59F1064, 0xE59F1CD8),  # curves: pointer at 0x588f8
+            0x57C1C: (0xE59F2064, 0xE59F2CD4),
+            0x57C38: (0xE59F204C, 0xE51F2614),  # matrix: pointer at 0x5762c
+        },
+    },
+    "hp5": {  # replaces Black and White: only the curve changes
+        "name": (2, b"Black and White\0", "HP5"),
+        "curve": (0xEBA20, [(0, 6), (24, 18), (48, 44), (80, 90), (112, 134), (144, 170),
+                            (176, 197), (208, 218), (232, 231), (255, 245)]),
+        "words": {
+            0x55D6C: (0xEBA20, 0xEBA20),
+            0x56734: (0xE59F1064, 0xE51F19D0),  # curves: pointer at 0x55d6c
+            0x56738: (0xE59F2064, 0xE51F29D4),
+        },
+    },
+}
+
 # (input, output) points of the tone curve
 CONTRAST = {
     "medium": [(0, 0), (32, 0), (64, 20), (80, 44), (96, 80), (112, 120), (128, 148),
@@ -139,16 +220,32 @@ def patch_app(app, curve, extra=None):
     return bytes(app)
 
 
-def rename(fw, name):
-    """Firmware with another name for the filter, at most as long as the old one."""
+def patch_look(app, look):
+    """Program with a film look: words, tone curve and colour matrix."""
+    out = bytearray(app)
+    for off, (old, new) in look["words"].items():
+        if struct.unpack_from("<I", out, off)[0] != old:
+            raise ValueError(f"unexpected code at {off:#x}")
+        struct.pack_into("<I", out, off, new)
+    addr, points = look["curve"]
+    curve = tone_curve(points)
+    out[addr:addr + 256] = bytes(curve[x] for x in app[STD_CURVE:STD_CURVE + 256])
+    if "matrix" in look:
+        addr, matrix = look["matrix"]
+        struct.pack_into("<9h", out, addr, *matrix)
+    return bytes(out)
+
+
+def rename(fw, name, name_id=NAME_ID, old=OLD_NAME):
+    """Firmware with another name for a filter, at most as long as the old one."""
     text = name.encode("ascii") + b"\0"
-    if not name.isprintable() or not 1 < len(text) <= len(OLD_NAME):
-        raise ValueError(f"name must have 1 to {len(OLD_NAME) - 1} printable ASCII characters")
+    if not name.isprintable() or not 1 < len(text) <= len(old):
+        raise ValueError(f"name must have 1 to {len(old) - 1} printable ASCII characters")
     entry = fw.index(PAK, RES_BASE)
     pak = RES_BASE + struct.unpack_from("<I", fw, entry + 20)[0] * 512
-    record = pak + struct.unpack_from("<I", fw, pak + STRINGS)[0] + NAME_ID * 8
+    record = pak + struct.unpack_from("<I", fw, pak + STRINGS)[0] + name_id * 8
     length, _, off = struct.unpack_from("<HHI", fw, record)
-    if fw[pak + off:pak + off + length] != OLD_NAME:
+    if fw[pak + off:pak + off + length] != old:
         raise ValueError("filter name not found")
     out = bytearray(fw)
     struct.pack_into("<H", out, record, len(text))
@@ -191,6 +288,10 @@ def main(argv=None):
     p.add_argument("--noise-filter", choices=NOISE, default="normal",
                    help="low: always as in daylight, off: no noise filter")
     p.add_argument("--jpeg-quality", type=int, default=94, metavar="94..100")
+    p.add_argument("--gold", action="store_true", help="Dog Eye becomes Gold")
+    p.add_argument("--chrome", action="store_true", help="Beauty becomes Chrome")
+    p.add_argument("--orwo", action="store_true", help="Soft becomes Orwo")
+    p.add_argument("--hp5", action="store_true", help="Black and White becomes HP5")
     p.add_argument("--sharpening", type=int, default=100, metavar="PERCENT",
                    help="0 to 100 percent of the original strength")
     a = p.parse_args(argv)
@@ -209,6 +310,10 @@ def main(argv=None):
     except ValueError as e:
         raise SystemExit(f"error: {e}")
     new = patch_app(app, tone_curve(CONTRAST[a.contrast]), extra)
+    for key in LOOKS:
+        if getattr(a, key):
+            name_id, old, name = LOOKS[key]["name"]
+            fw, new = rename(fw, name, name_id, old), patch_look(new, LOOKS[key])
     out = pack(fw, new)
     if gpzp_app(out, HEADER)[0] != new or out[RES_BASE:] != fw[RES_BASE:] or len(out) != len(fw):
         raise SystemExit("error: self-check failed, nothing written")

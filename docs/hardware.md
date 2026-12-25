@@ -313,6 +313,40 @@ The name on the display is English string 7 in `GPRS.PAK` (filter number + 1);
 `--name` replaces it. The voice announcement stays; mute it with
 `gp_cardvr_patch.py`.
 
+### Film looks
+
+The same script can turn four more filters into looks after films. They are
+approximations by eye, not measured on film.
+
+| Option | Replaces | Name | A / B | Saturation | Warmth x | Look |
+|---|---|---|---|---|---|---|
+| `--gold` | Dog Eye | Gold | −10 / +5 | std + 5 | 74 | Kodak Gold: warm, soft, lifted shadows |
+| `--chrome` | Beauty | Chrome | +4 / 0 | std + 6 | 62 | Ektachrome 64: cool, contrasty, deep blacks |
+| `--orwo` | Soft | Orwo | −4 / −4 | 38 | 70 | ORWO Wolfen NC 500: muted, greenish |
+| `--hp5` | Black and White | HP5 | std | 0 | std | Ilford HP5: bright midtones, open shadows |
+
+- **Default tables:** the tuning structure at `0xEDCE0` points to the default
+  tone curve (`0xEC1AC`), a second curve for the dark (`0xEDE00`) and the
+  colour matrix (`0xEC7FC`): 84 −16 −3 / −16 77 2 / −5 −19 88, where 64 is 1.0.
+- **New tables:** each look has a curve of its own, applied on top of the
+  default curve, and all but HP5 a matrix whose rows add up to 64, so that grey
+  stays grey. They overwrite Beauty's own curve and the tables of effects that
+  no button selects; the filters load the pointers of those effects.
+- **Checked in an emulator:** all seven effect functions, switched on and off.
+  Only the four looks change, and they pass on exactly the planned values.
+- **Tried on a camera:** one indoor subject with all eight filters. The looks
+  were first computed from a Standard photo (undo the default curve and matrix,
+  apply the new ones). Median Y/Cb/Cr of matched blocks, planned and in the photo:
+
+| | dark, planned | photo | mid grey, planned | photo | red, planned | photo |
+|---|---|---|---|---|---|---|
+| Gold | 28/−13/6 | 29/−14/4 | 105/−21/12 | 105/−19/8 | 78/−42/78 | 82/−44/73 |
+| Chrome | 8/2/0 | 9/0/0 | 83/4/−5 | 83/3/0 | 59/−27/79 | 52/−24/67 |
+| Orwo | 26/−6/−3 | 26/−7/−4 | 96/−9/0 | 95/−8/−2 | 75/−25/49 | 72/−31/47 |
+| HP5 | 16/0/0 | 16/0/0 | 106/0/0 | 107/0/0 | 68/0/0 | 67/0/0 |
+
+For the plan the warmth counts as (x/64)^0.6, fitted to the older test photos.
+
 ### Photo size
 
 The size setting (`+0x10` in the settings struct) picks the target size at
