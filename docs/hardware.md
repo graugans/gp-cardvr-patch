@@ -356,8 +356,8 @@ test photos show less warmth than x alone would give.
 ### Photo size
 
 The size setting (`+0x10` in the settings struct) picks the target size at
-`0xE61C`. The source is always 1856×1392. Going by the code that is cut from
-the middle of the 2328×1748 sensor image, not scaled down (derived). The size
+`0xE61C`. In the original firmware the source is always 1856×1392. Going by
+the code that is cut from the middle of the 2328×1748 sensor image, not scaled down (derived). The size
 itself is proven: enlarging leaves a periodic trace, and photos with 8 and
 5 MP both give 1856×1392.
 
@@ -375,6 +375,15 @@ is "3M".
 `--only-native` always takes photos in that size: the getter of the setting
 (`0x247C8`) returns 5 whatever is stored, and the short press of ON/OFF is
 ignored. The long press still switches the camera off. Tried on a camera.
+
+`--only-wide` does the same with a larger part of the sensor: source, output
+of the image processor and photo are all 2304×1728 (`0xE6B4`–`0xE6D8`, 4 MP).
+The camera code centres that part itself (`0x10ABC`). The picture shows about
+24 % more in width and height, and has no trace of enlarging. The frame
+buffer for a photo grows from 3.9 to 6.0 MB (width × height × 1.5, `0x19864`).
+Tried on a camera with all eight filters: nine photos, all 2304×1728, without
+seams, black corners or damaged edges. The corners are softer than the middle.
+Not measured: how much darker the corners get.
 
 ### Noise filter and JPEG quality
 
