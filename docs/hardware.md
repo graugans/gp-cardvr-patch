@@ -325,6 +325,13 @@ A short press of ON/OFF counts the setting down from 3 (8 MP) to 0 (48 MP) and
 then starts at 3 again (`0x3286C`). `--with-5mp` makes it start at 4, so 5 MP
 (2592×1944) follows 48 MP. Tried on a camera.
 
+`--with-native` starts at 5 and turns that unused size, 3 MP, into 1856×1392:
+the source image without enlarging. The order is then 8, 12, 20, 48, native,
+5, 8. The scaler still runs, with a factor of exactly 1. Tried on a camera:
+the photos are 1856×1392, clean up to the edges, and the trace of the
+enlarging is gone. They are 2.6 MP; the label in the firmware for this size
+is "3M".
+
 ## Display, audio, controls
 
 | | | |
