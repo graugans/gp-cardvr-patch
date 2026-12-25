@@ -4,8 +4,8 @@ How to read the firmware flash with a SOIC8 clip and a Raspberry Pi Pico.
 Make this backup before you flash anything of your own: if a firmware no
 longer boots, it is the way back.
 
-**Status:** prepared from photos and the usual pinout of SPI NOR chips.
-**Not tried on this camera yet.**
+**Status:** done on one CWS 100. The dump matches the firmware file installed
+on that camera byte for byte. Writing it back has **not** been tried.
 
 ## What you need
 
@@ -15,7 +15,11 @@ longer boots, it is the way back.
   [stacksmashing/pico-serprog](https://github.com/stacksmashing/pico-serprog)
   (hold BOOTSEL while plugging it in, then copy the `.uf2` file onto it)
 - jumper wires, a multimeter with continuity test
-- `flashrom` on the computer
+- Python 3 on Linux, for [`tools/spi_dump.py`](../tools/spi_dump.py) (flashrom
+  does not know this chip, see below)
+
+The project offers no finished `.uf2`. Building it takes the Pico SDK (1.5.1
+worked), `cmake` and `arm-none-eabi-gcc`.
 
 A CH341A programmer also works in principle, but many of them put 5 V on the
 data lines. The flash takes 3.6 V at most. Measure first, or use the Pico.
@@ -58,52 +62,76 @@ anything.
 | 8 | VCC | 3V3 OUT (pin 36), **never VBUS or VSYS** |
 
 The Pico pins are those of stacksmashing's version. Other forks use
-different ones.
+different ones. On a breadboard it looks like this; the adapter sits across
+the middle gap, so that opposite pins stay separate:
+
+![Pico and adapter on a breadboard with the six wires](img/flash-dump-wiring.jpg)
 
 ## Reading
 
 1. Take the battery out of the camera and unplug its USB cable. The Pico
    supplies the flash.
 2. Wire up the Pico while it is **not** plugged in.
-3. Put the clip on the chip, pin 1 at the dot. It has to sit straight.
-4. Plug in the Pico. If it gets warm or does not show up as a serial
-   port, unplug it and check the wiring.
-5. See whether the chip answers. This only reads its ID:
+3. Put the clip on the chip, pin 1 at the dot: the corner next to the screw,
+   on the side of the SoC. It has to sit straight and all the way down.
+4. Check the seat with the continuity test, still without power:
+   - GND of the Pico to the metal shell of the camera's USB socket: beep
+   - the CS# wire to leg 1, the VCC wire to leg 8: beep
+   - VCC to GND: no lasting beep
+
+   Do not skip this. Our first try gave only `ff`; after reseating the
+   clip the chip answered.
+5. Plug in the Pico. The blue status LED of the camera may light up, because
+   the 3.3 V also feed part of the board. If the Pico gets warm or does not show
+   up as a serial port, unplug it and check the wiring.
+
+   ![Clip on the flash chip, blue LED lit](img/flash-dump-clip.jpg)
+
+6. Read the flash:
 
    ```sh
-   P=serprog:dev=/dev/ttyACM0:115200,spispeed=2M
-   flashrom -p $P
+   sudo python3 tools/spi_dump.py /dev/ttyACM0 cws100-flash.bin
    ```
 
-6. Read it twice and compare:
+   The script reads the ID, then the whole chip twice at 1 MHz. It saves
+   the file only if both reads are the same. It sends read commands only.
 
-   ```sh
-   flashrom -p $P -r cws100-1.bin
-   flashrom -p $P -r cws100-2.bin
-   sha256sum cws100-*.bin
-   stat -c '%s %n' cws100-*.bin
-   ```
+When done, unplug the Pico first and take the clip off afterwards.
 
-Reading does not change the flash. Do not use `-w` or `-E` here: they write
-and erase.
+### Why not flashrom?
+
+flashrom 1.6.0 sees the ID `5e 40 15` but has no entry for it and reports "No
+EEPROM/flash device found". Reading can be forced with `-f -c <other chip>`,
+but in a test with its simulated programmer flashrom then also tried to
+**write** a status register to lift a write protection. Better not on the only
+copy of your firmware.
 
 ## Is the backup good?
 
-- Both checksums are the same.
-- Each file is 2,097,152 bytes (2 MB, going by the chip's marking).
+- The script reports `both reads are the same`.
+- The file is 2,097,152 bytes (2 MB).
 - The file starts with `SPII`, and `GPCODEROM` is at `0x1_0000`:
 
   ```sh
-  od -A x -c -N 16 cws100-1.bin
-  od -A x -c -j 0x10000 -N 16 cws100-1.bin
+  od -A x -c -N 16 cws100-flash.bin
+  od -A x -c -j 0x10000 -N 16 cws100-flash.bin
   ```
 
 - It contains the resources. `list` should print sounds and images. The first
   line "unknown firmware" is normal, a dump is never the exact update file:
 
   ```sh
-  python3 gp_cardvr_patch.py list cws100-1.bin
+  python3 gp_cardvr_patch.py list cws100-flash.bin
   ```
+
+- The first 1,934,336 bytes equal the update file you installed last:
+
+  ```sh
+  cmp -n 1934336 cws100-flash.bin gp_cardvr_upgrade.bin && echo same
+  ```
+
+  The camera's settings follow at `0x1E_0000`, see
+  [hardware.md](hardware.md#settings-log-behind-the-firmware).
 
 Keep a copy somewhere other than your computer. Do not publish the file: it
 contains the manufacturer's firmware and your camera's settings.
@@ -112,9 +140,10 @@ contains the manufacturer's firmware and your camera's settings.
 
 | What you see | Try |
 |---|---|
-| no chip found, ID all `00` or `ff` | reseat the clip, check pin 1, check CLK (the misprint) and swap of MISO and MOSI |
-| the two files differ | reseat the clip, shorter wires, `spispeed=1M` |
-| still unreliable | the main chip may be powered through the board and use the flash as well. Connect WP# and HOLD# to 3.3 V only after checking that they are not tied to ground |
-| chip found but unknown to flashrom | note the ID it prints and open an issue. The JEDEC ID of the `T25S16` is not known yet |
+| ID all `ff` | the data line is held high but the chip does not answer: clip off by one pin (move it towards the screw), no contact at CS#, GND or CLK |
+| ID all `00` | the data line is open: no contact at MISO, or a wire in the wrong row |
+| ID changes from try to try | loose contact: reseat the clip |
+| `reads differ` | the SoC gets power too and may use the flash at the same time. Try `--speed 500000`, shorter wires |
 
-Writing the backup back is described in [Recovery](hardware.md#recovery).
+Writing the backup back is a separate, still unsolved step, see
+[Recovery](hardware.md#recovery).
