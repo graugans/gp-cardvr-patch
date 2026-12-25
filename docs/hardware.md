@@ -332,6 +332,10 @@ the photos are 1856×1392, clean up to the edges, and the trace of the
 enlarging is gone. They are 2.6 MP; the label in the firmware for this size
 is "3M".
 
+`--only-native` always takes photos in that size: the getter of the setting
+(`0x247C8`) returns 5 whatever is stored, and the short press of ON/OFF is
+ignored. The long press still switches the camera off. Tried on a camera.
+
 ## Display, audio, controls
 
 | | | |
