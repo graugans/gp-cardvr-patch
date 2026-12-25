@@ -1,8 +1,8 @@
 # Bauhn CWS 100: hardware read from the firmware
 
 Datasheet of the retro camera sold by Aldi (art. 862085). [Main board](#main-board)
-is read from photos of our own opened camera; nothing on the board has been
-measured yet. Everything else comes from the manufacturer's firmware
+is read from photos of our own opened camera; the flash chip has also been
+read out. Everything else comes from the manufacturer's firmware
 update (`FW-Update_CWS100_8MP-48MP.zip`, version
 `EF205C_1167_SVN2566_JD9850_160x80_371_20261010__HELLO_48M`) and from the chip
 vendor's product page. Every statement carries a confidence:
@@ -41,7 +41,7 @@ surrounding parts, not from a datasheet match or a measurement.
 |---|---|---|
 | Board | `EF205C-MAIN-V03-20260327`: revision 3, 27 March 2026 | photo |
 | SoC | QFN under the shield can, no type name. Ours: `16B` / `MGYPQ5` / `2615`, ttoopp's: `16B` / `MGCA5F` / `2604`. So line 2 looks like a lot code and line 3 like a date code (week 15 and week 4 of 2026) | photo, meaning derived |
-| Flash | SOP-8 under the same shield can, marked `T25S16` / `PETSKB` / `P4T156`: 16 Mbit SPI NOR, see [below](#spi-nor-flash-layout-of-the-update-file) | photo, type derived |
+| Flash | SOP-8 under the same shield can, marked `T25S16` / `PETSKB` / `P4T156`: 16 Mbit SPI NOR, JEDEC ID `5E 40 15`, see [below](#spi-nor-flash-layout-of-the-update-file) | photo, ID proven, type derived |
 | Crystal | 32.768 kHz next to the SoC, for the RTC | photo, purpose derived |
 | Regulators | four SOT-23-5 under the shield can, marked `1928`, `1912`, `1918`, `1928`; probably 2.8 V, 1.2 V, 1.8 V and 2.8 V | photo, voltages derived |
 | Audio amplifier | 8-pin MSOP marked `4890` / `6021`, probably an LM4890 type | photo, type derived |
@@ -105,9 +105,13 @@ which fits the update file of 1,934,336 bytes (`0x1D_8400`). A distributor
 lists a [T25S16](http://www.fs-rank.com/pages/products.html) with 2048K × 8,
 2.7 to 3.6 V and up to 108 MHz, and there is a
 [BrightMoon datasheet](https://en.sekorm.com/doc/1343955.html) for a 16 Mbit
-part of that name. That our chip is this part is derived. Its JEDEC ID is
-**open**: the bootloader reads it (`spi id: 0x%x`), but the firmware does not
-name an expected value.
+part of that name. That our chip is this part is derived. Its JEDEC ID, read
+from the chip, is **`5E 40 15`** (proven); `15` stands for 2 MB. flashrom's
+list assigns `5E` to Zbit Semiconductor, among others, so the maker stays open.
+
+A dump of the whole chip ([flash-dump.md](flash-dump.md)) shows that the update
+file is stored unchanged from offset 0: the first 1,934,336 bytes equal the
+installed file.
 
 ![Flash layout](img/flash-layout.svg)
 
@@ -119,6 +123,24 @@ name an expected value.
 | `0x01_0200` | 675 KB | program, `GPZP` + raw deflate, unpacks to 1,780,208 B |
 | `0x0B_8C5C` | 157 KB | free |
 | `0x0E_0000` | 993 KB | resources: table `GP.\0`, 20 sounds (WAV), images (JPEG, GPZP), `GPRS.PAK` with strings and factory settings |
+
+#### Settings log behind the firmware
+
+Read from the dump of one camera:
+
+- The settings are at `0x1E_0000`, in records of **512 bytes**. The camera
+  appends a new one instead of overwriting; ours held 42 records up to
+  `0x1E_53FF`. Everything else behind the update file is empty (`FF`).
+- Only these bytes differ between the records:
+
+| Offset | Values seen | Meaning |
+|---|---|---|
+| `0x10` | 0 to 3 | open |
+| `0x1B` | 0, 1, 2 | flash OFF / ON / AUTO, same offset as in the settings struct |
+| `0x3D` | 0 to 7 | probably the selected filter (derived) |
+| `0x90`–`0x93` | | probably the checksum (derived): same settings, same value |
+
+What happens when the log area is full is open.
 
 Boot has three stages (proven by the debug strings):
 
@@ -347,10 +369,10 @@ blink states. While the camera powers off, every request is forced to "off".
 | power off (key, low battery, auto power off) | off |
 
 The table is proven from the code. The board has **two LEDs** at the edge next
-to USB (photo). Probably one is this status LED and the other is driven by
-the charger chip, whose type has its own status outputs (derived). Which is
-which, and their colours, is **open**. To find out: watch them while charging
-with the camera switched off, then switch it on without USB.
+to USB (photo). The one next to the `TX` pad is **blue** and very likely this
+status LED: it lit up while a programmer fed 3.3 V in through the flash chip,
+with no USB connected, so the charger chip had no supply. The other one is
+then probably the charge LED (derived); its colour is open.
 
 On the tested camera a blue LED lights when FILTER is held while switching
 on, which the firmware does not explain (see above): it is either wired
@@ -405,11 +427,15 @@ of recharmera rescued a Kodak Charmera (GPCV1235F, same family):
 2. Raspberry Pi Pico with `pico-serprog` as programmer, at 3.3 V.
 3. Back up the whole flash first:
    `flashrom -p serprog:dev=/dev/ttyACM0:115200,spispeed=2M -r backup.bin`
-   (read twice, compare checksums).
+   (read twice, compare checksums). Wiring, pictures and checks:
+   [flash-dump.md](flash-dump.md).
 4. To recover: `flashrom … -E`, then `flashrom … -w backup.bin`.
 
-Not tried on the CWS 100 yet. Whether flashrom recognises the `T25S16` is
-open; without a known JEDEC ID it may need the chip named by hand (`-c`).
+On the CWS 100 only the backup has been done, with
+[`tools/spi_dump.py`](../tools/spi_dump.py) instead of flashrom. **Step 4 does
+not work there as it is:** flashrom 1.6.0 does not know the chip (`5E 40 15`)
+and refuses to write to chips it cannot find. It would need a chip entry
+first.
 
 A USB download mode of the boot ROM only shows up in Generalplus factory
 tooling (load a stub into RAM that writes the flash). Whether it engages
