@@ -12,6 +12,7 @@
 \usepackage{tabularx}
 \usepackage{booktabs}
 \usepackage{xcolor}
+\usepackage{graphicx}
 \usepackage{fancyhdr}
 \usepackage{titlesec}
 \usepackage{qrcode}
@@ -63,6 +64,19 @@
   \dimexpr\linewidth-2\fboxsep}{\vspace{1mm}#1\vspace{1mm}}}\par\vspace{1mm}}
 \newcommand{\warnbox}[1]{\par\vspace{1mm}\fcolorbox{warn}{warnbg}{\parbox{%
   \dimexpr\linewidth-2\fboxsep-2\fboxrule}{\vspace{1mm}#1\vspace{1mm}}}\par\vspace{1mm}}
+
+% One photo out of the comparison sheet ../docs/img/cws100-filters.jpg
+% (1416 x 2360 px, 2 x 4 photos of 700 x 525 px, no density: 1 px = 1 bp).
+% #1 left edge, #2 lower edge, #3 right edge, #4 upper edge, #5 name, #6 look
+\newcommand{\filterphoto}[6]{%
+  \begin{minipage}[t]{0.485\linewidth}\centering
+    \includegraphics[viewport=#1 #2 #3 #4,clip,width=44mm]{../docs/img/cws100-filters.jpg}\\[0.3mm]
+    {\small\textbf{#5}\\[-0.4mm]\footnotesize #6\par}
+  \end{minipage}}
+% Left and right photo of a row; #1 lower, #2 upper edge, then name and look
+\newcommand{\filterrow}[6]{%
+  \noindent\filterphoto{0}{#1}{700}{#2}{#3}{#4}\hfill
+  \filterphoto{716}{#1}{1416}{#2}{#5}{#6}\par\vspace{0.6mm}}
 
 % Title page
 \newcommand{\guidecover}[3]{% #1 title, #2 subtitle, #3 intro

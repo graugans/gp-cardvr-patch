@@ -2,8 +2,8 @@
 """Print the image processor parameters of every filter (Bauhn CWS 100 only).
 
 Every effect function calls 0x555e4 and 0x55660 (CDSP commands
-0x30000015/16, "YbYcSatHue") with (A, B, C, D): A brightness, B contrast or
-U offset (open), C = D saturation (32 = 1.0). "std" is the camera default
+0x30000015/16, "YbYcSatHue") with (A, B, C, D): A colour cast Cb, B colour
+cast Cr (both measured on test photos), C = D saturation (32 = 1.0). "std" is the camera default
 loaded at run time. Tone curve (0x559a0) and colour matrix (0x552b0) are not
 decoded here.
 

@@ -154,7 +154,7 @@ the CWS 100 firmware above. How they were used is described in
 | `getters.py app.bin 0x20e508` | settings getters (`ldr r3,[pc,#4]; ldrb r0,[r3,#n]; bx lr`) and their callers | – |
 | `armdis.py app.bin 3c 140` | A32 disassembly word by word, literals and strings resolved | capstone |
 | `regacc.py app.bin 0xd0800000 0xd0900000` | loads and stores to a register range, per instruction (`--summary`: per register) | capstone |
-| `cws100_filters.py app.bin` | brightness/contrast/saturation parameters of every effect function (CWS 100 only) | capstone |
+| `cws100_filters.py app.bin` | colour cast and saturation parameters of every effect function (CWS 100 only) | capstone |
 
 Run the capstone ones with `uv run --with capstone tools/armdis.py …`.
 `tools/armutil.py` holds the shared helpers; `tests/test_tools.py` covers

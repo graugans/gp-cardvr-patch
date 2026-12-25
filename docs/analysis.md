@@ -165,8 +165,9 @@ Repositories without a licence were only read, nothing was copied.
    sine/cosine with 64 = 1.0. Black and white sets saturation to 0, which
    proves the meaning of C and D.
 
-Open: whether B is contrast or a colour cast. A test photo of the same scene
-with every filter will tell.
+6. Check against test photos: five series with every filter, aligned by phase
+   correlation, Cb and Cr fitted against Standard. Result: A and B are colour
+   casts in Cb and Cr, not brightness and contrast. Table in `hardware.md`.
 
 ## Step 8: is there a serial console?
 
