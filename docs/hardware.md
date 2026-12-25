@@ -165,6 +165,8 @@ bootloader. The bootloader has no SD driver, it only reads the SPI flash
    erase block (up to 20 tries), program 256-byte pages, read back and
    compare (up to 5 tries).
 3. It deletes the file and shows "Upgrade OK" or "Upgrade Fail".
+4. After a successful update the camera **switches itself off** (seen on the
+   camera). That is normal: switch it on again with ON/OFF.
 
 The only check is the read-back. Neither the update nor the bootloader
 checks model, version or a checksum of the file (proven: no comparison in

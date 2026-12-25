@@ -97,7 +97,8 @@ Python 3.9+.
 
 Then put `out/gp_cardvr_upgrade.bin` into the root directory of the memory
 card (camera on USB as a drive), switch the camera off, unplug, switch it on
-again. The update runs on its own.
+again. The update runs on its own. At the end the camera switches itself
+off, that is normal: switch it on again.
 
 If the camera ignores the file, it probably rejected the change: install
 the original file the same way.
