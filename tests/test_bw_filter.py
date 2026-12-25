@@ -69,6 +69,29 @@ class BwFilterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bw.jpeg_quality(q)
 
+    def test_looks(self):
+        app = bytearray(program())
+        for look in bw.LOOKS.values():
+            for off, (old, _) in look["words"].items():
+                struct.pack_into("<I", app, off, old)
+        app[bw.STD_CURVE:bw.STD_CURVE + 256] = bytes(range(256))
+        for look in bw.LOOKS.values():
+            new = bw.patch_look(bytes(app), look)
+            addr, matrix = look.get("matrix", (None, (64, 0, 0) * 3))
+            if addr:
+                self.assertEqual(struct.unpack_from("<9h", new, addr), matrix)
+            self.assertEqual([sum(matrix[i:i + 3]) for i in (0, 3, 6)], [64] * 3)
+            curve = look["curve"][0]
+            self.assertEqual(new[curve:curve + 256], bw.tone_curve(look["curve"][1]))
+            for off, (_, word) in look["words"].items():
+                self.assertEqual(struct.unpack_from("<I", new, off)[0], word)
+                if word >> 16 in (0xE59F, 0xE51F):  # ldr rX, [pc, #n] or [pc, #-n]
+                    n = word & 0xFFF if word >> 16 == 0xE59F else -(word & 0xFFF)
+                    target = struct.unpack_from("<I", new, off + 8 + n)[0]
+                    self.assertIn(target, (curve, addr))
+        with self.assertRaises(ValueError):
+            bw.patch_look(program(), bw.LOOKS["gold"])
+
     def test_unexpected_code(self):
         with self.assertRaises(ValueError):
             bw.patch_app(bytes(0xEC000), bytes(256))
