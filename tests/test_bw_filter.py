@@ -58,6 +58,7 @@ class BwFilterTest(unittest.TestCase):
             rot = (word >> 8 & 15) * 2
             return ((word & 255) >> rot | (word & 255) << (32 - rot)) & 0xFFFFFFFF
         words = bw.SIZE_ONLY_WIDE
+        self.assertEqual([struct.pack("<I", w) for w in words[0xE8978]], [b" 3M ", b" 4M "])
         for off, size in ((0xE6B4, 2304), (0xE6B8, 1728), (0xE6BC, 2304), (0xE6C0, 1728),
                           (0xE6D4, 2304), (0xE6D8, 1728)):
             old, new = words[off]

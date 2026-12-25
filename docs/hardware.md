@@ -385,6 +385,10 @@ Tried on a camera with all eight filters: nine photos, all 2304×1728, without
 seams, black corners or damaged edges. The corners are softer than the middle.
 Not measured: how much darker the corners get.
 
+The display takes the label from a table at `0xE8800`, one entry per size
+(`0x31764` draws it). `--only-wide` changes the entry for size 5 from "3M"
+to "4M". Tried on a camera.
+
 ### Noise filter and JPEG quality
 
 The painted look of indoor photos comes from the noise filter of the image
