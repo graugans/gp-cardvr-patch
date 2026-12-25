@@ -374,6 +374,8 @@ for all of them, features switched off by configuration rather than left out.
 ## Sources
 
 - How the analysis was done: [analysis.md](analysis.md)
+- charmera-raw, charmera-film-mods and charmera-toolkit: image processor of
+  the Kodak Charmera, see [other-cameras.md](other-cameras.md)
 - Generalplus GPCV1167B product page:
   https://www.generalplus.com/GPCV1167B-dlBsN-1LVuQLvLN5008SVpnSNproduct_detail
 - lr-m, GPCV11_Patch_and_Flash_OTA: patcher and Wi-Fi update for camera
@@ -382,6 +384,4 @@ for all of them, features switched off by configuration rather than left out.
   https://github.com/wuxuefu/GPCV
 - recharmera, notes on the Kodak Charmera (PR #1), recovery with SOIC8 and
   Pico: https://github.com/aschenbecherwespe/recharmera
-- charmera-raw, charmera-film-mods and charmera-toolkit: image processor of
-  the Kodak Charmera, see [other-cameras.md](other-cameras.md)
 - ZTKVR, SDK of the GPL326xx family: https://github.com/wythe-lin/ZTKVR
